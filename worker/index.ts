@@ -1,9 +1,10 @@
-// Cloudflare 側の入口。ログイン済みの本人にだけサイトを返し、採点を WanderersStacks に書き込む。
+// Cloudflare 側の入口。ログイン済みの本人にだけサイトを返し、採点と学習の進み具合を WanderersStacks に書き込む。
 // どの URL（workers.dev、プレビュー、独自ドメイン）でも、Access の署名を確かめられなければ何も返さない。
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { byteRange } from '../lib/range.mjs';
 import { parseRating, ratingFile } from '../lib/rating-file.mjs';
 import { mergeRating, normalizeRating, ratingPath, sameRating } from '../lib/rating-key.mjs';
+import { byFile, isStudyFile, mergeStudy, normalizeStudy, parseStudy, pickStudy, studyFile } from '../lib/study.mjs';
 
 export interface Env {
 	ASSETS: { fetch: typeof fetch };
@@ -80,35 +81,76 @@ const encode = (text: string) => {
 	return btoa(binary);
 };
 
-async function readOne(github: GitHub, key: string) {
-	const res = await github(`/contents/${ratingPath(key)}`);
+async function readFile(github: GitHub, path: string) {
+	const res = await github(`/contents/${path}`);
 	if (res.status === 404) return undefined;
 	if (!res.ok) throw new Error(`GitHub から読めませんでした（${res.status}）`);
 	const file = (await res.json()) as { sha: string; content: string };
-	return { sha: file.sha, rating: parseRating(decode(file.content)) };
+	return { sha: file.sha, text: decode(file.content) };
 }
 
-async function writeOne(github: GitHub, input: unknown) {
-	const change = normalizeRating(input);
+/** 読んで、合わせて、書く。ほかの書き込みと重なったら、読み直してやり直す。変わらなければ書かない。 */
+async function updateFile(github: GitHub, path: string, message: string, change: (text?: string) => string): Promise<string> {
 	for (let attempt = 0; attempt < 4; attempt++) {
-		const old = await readOne(github, change.key);
-		// 項目ごとに新しいほうを残す。1つの軸だけが届いても、ほかの軸やコメントは消えない。
-		const rating = mergeRating(old?.rating, change);
-		if (old && sameRating(old.rating, rating)) return old.rating;
-		const res = await github(`/contents/${ratingPath(rating.key)}`, {
-			method: 'PUT',
-			body: JSON.stringify({ message: '採点を保存', content: encode(ratingFile(rating)), sha: old?.sha }),
-		});
-		if (res.ok) return rating;
+		const old = await readFile(github, path);
+		const text = change(old?.text);
+		if (text === old?.text) return text;
+		const res = await github(`/contents/${path}`, { method: 'PUT', body: JSON.stringify({ message, content: encode(text), sha: old?.sha }) });
+		if (res.ok) return text;
 		if (res.status !== 409 && res.status !== 422) throw new Error(`GitHub に書き込めませんでした（${res.status}）`);
-		await new Promise((r) => setTimeout(r, 300 * (attempt + 1))); // ほかの書き込みと重なった
+		await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
 	}
 	throw new Error('ほかの書き込みと重なりました');
 }
 
-export async function handleRatings(request: Request, env: Env): Promise<Response> {
+/** API ごとの、読み方と書き方。 */
+type Api = { read: (github: GitHub, url: URL) => Promise<unknown>; write: (github: GitHub, body: any) => Promise<unknown> };
+
+const ratings: Api = {
+	async read(github, url) {
+		const key = url.searchParams.get('key');
+		const found = key ? await readFile(github, ratingPath(key)) : undefined;
+		return { ratings: found ? [parseRating(found.text)] : [] };
+	},
+	async write(github, body) {
+		const change = normalizeRating(body);
+		// 項目ごとに新しいほうを残す。1つの軸だけが届いても、ほかの軸やコメントは消えない。
+		const text = await updateFile(github, ratingPath(change.key), '採点を保存', (old) => {
+			const before = old === undefined ? undefined : parseRating(old);
+			const rating = mergeRating(before, change);
+			return before && sameRating(before, rating) ? old! : ratingFile(rating);
+		});
+		return { rating: parseRating(text) };
+	},
+};
+
+const study: Api = {
+	async read(github) {
+		const res = await github('/contents/study');
+		if (res.status === 404) return { study: {} };
+		if (!res.ok) throw new Error(`GitHub から読めませんでした（${res.status}）`);
+		const paths = ((await res.json()) as { path: string }[]).map((f) => f.path).filter(isStudyFile);
+		const files = await Promise.all(paths.map((path) => readFile(github, path)));
+		return { study: Object.assign({}, ...files.map((f) => (f ? parseStudy(f.text) : {}))) };
+	},
+	async write(github, body) {
+		const saved = {};
+		for (const [path, change] of Object.entries(byFile(normalizeStudy(body?.study)))) {
+			// カードごとに、あとで答えたほうを残す。
+			const text = await updateFile(github, path, '学習の進み具合を保存', (old) => studyFile(mergeStudy(old === undefined ? {} : parseStudy(old), change)));
+			Object.assign(saved, pickStudy(parseStudy(text), change));
+		}
+		return { study: saved };
+	},
+};
+
+const APIS: Record<string, Api> = { '/api/ratings': ratings, '/api/study': study };
+
+export async function handleApi(request: Request, env: Env): Promise<Response> {
+	const url = new URL(request.url);
+	const api = APIS[url.pathname]!;
 	const repo = env.STACKS_REPO || DEFAULT_REPO;
-	if (!env.GITHUB_TOKEN) return json(503, { error: '採点の保存先がまだ設定されていません' });
+	if (!env.GITHUB_TOKEN) return json(503, { error: '保存先がまだ設定されていません' });
 	const github: GitHub = (path, init) =>
 		fetch(`https://api.github.com/repos/${repo}${path}`, {
 			...init,
@@ -119,20 +161,15 @@ export async function handleRatings(request: Request, env: Env): Promise<Respons
 				'x-github-api-version': '2022-11-28',
 			},
 		});
-	const url = new URL(request.url);
 	try {
-		if (request.method === 'GET') {
-			const key = url.searchParams.get('key');
-			const found = key ? await readOne(github, key) : undefined;
-			return json(200, { ratings: found ? [found.rating] : [] });
-		}
+		if (request.method === 'GET') return json(200, await api.read(github, url));
 		if (request.method !== 'PUT') return json(405, { error: '使えない操作です' });
 		// ログイン済みのブラウザを、よそのページから操作されないようにする。
 		if (request.headers.get('origin') !== url.origin) return json(403, { error: 'このアドレスからは使えません' });
 		if (!/^application\/json\b/.test(request.headers.get('content-type') ?? '')) return json(415, { error: 'JSON で送ってください' });
 		const body = await request.text();
 		if (body.length > 32768) return json(413, { error: '大きすぎます' });
-		return json(200, { rating: await writeOne(github, JSON.parse(body)) });
+		return json(200, await api.write(github, JSON.parse(body)));
 	} catch (error) {
 		return json(400, { error: error instanceof Error ? error.message : '保存できませんでした' });
 	}
@@ -147,7 +184,7 @@ export default {
 				headers: { ...SECURITY, 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' },
 			});
 		const { pathname } = new URL(request.url);
-		if (pathname === '/api/ratings') return handleRatings(request, env);
+		if (Object.hasOwn(APIS, pathname)) return handleApi(request, env);
 		const res = await env.ASSETS.fetch(request);
 		const headers = new Headers(res.headers);
 		for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);

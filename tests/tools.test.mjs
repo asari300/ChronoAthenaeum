@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
 import { execFileSync } from 'node:child_process';
 import { MAIN, mergeRating, starsOf } from '../lib/rating-key.mjs';
-import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, syncRatings, writeRating } from '../lib/ratings.mjs';
+import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, readStudy, syncRatings, writeRating, writeStudy } from '../lib/ratings.mjs';
 import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
 import { DAILY_TOPICS, planFor, usedBefore } from '../scripts/plan.mjs';
 import { createServer } from '../scripts/serve.mjs';
@@ -277,6 +277,9 @@ test('採点: 2台で同じ記事を採点しても衝突せず、新しいほ�
 	await writeRating(b, { key: KEY, stars: 5, comment: '後', updatedAt: '2026-12-31T02:00:00Z' });
 	await writeRating(b, { key: other, stars: 3, updatedAt: '2026-12-31T02:00:00Z' });
 	// 朝の収集が、間に記事を送る
+	const card = (step, at) => ({ step, due: '2027-01-03', at });
+	await writeStudy(a, { [KEY]: { x: card(1, '2026-12-31T02:00:00.000Z'), y: card(0, '2026-12-31T01:00:00.000Z') } });
+	await writeStudy(b, { [KEY]: { x: card(-1, '2026-12-31T01:00:00.000Z'), y: card(2, '2026-12-31T02:00:00.000Z') } });
 	await syncRatings(a);
 	await fs.writeFile(path.join(a, 'article.md'), '記事');
 	git(a, 'add', 'article.md');
@@ -284,6 +287,7 @@ test('採点: 2台で同じ記事を採点しても衝突せず、新しいほ�
 	git(a, 'push', '-q', 'origin', 'HEAD:main');
 	assert.equal(await syncRatings(b), true);
 	assert.equal(await syncRatings(a), false);
+	for (const dir of [a, b]) assert.deepEqual(Object.values((await readStudy(dir))[KEY]).map((c) => c.step), [1, 2]);
 	for (const at of [a, b]) {
 		const got = Object.fromEntries((await readRatings(at)).map((r) => [r.key, [starsOf(r), starsOf(r, 'taste'), r.comment]]));
 		assert.deepEqual(got, { [KEY]: [5, 4, '後'], [other]: [3, 0, ''] });

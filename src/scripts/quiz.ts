@@ -1,22 +1,12 @@
-// 四択の穴埋め。正解すると次に出る日が延び、間違えるとその場でもう一度出る。記録はこの端末に残す。
-type State = { step: number; due: string };
-const KEY = 'chrono:study';
-/** 正解を重ねたときの間隔（日） */
-const STEPS = [1, 3, 7, 16, 35, 90];
+// 四択の穴埋め。正解すると次に出る日が延び、間違えるとその場でもう一度出る。
+// 進み具合の保存と、ほかの端末との合わせ方は study-store.ts。
+import { STEPS } from '../../lib/study.mjs';
+import { day, flush, load, record, sync } from './study-store';
 
-const load = (): Record<string, State> => {
-	try {
-		return JSON.parse(localStorage.getItem(KEY) ?? '{}');
-	} catch {
-		return {};
-	}
-};
-const day = (plus = 0) => {
-	const d = new Date();
-	d.setDate(d.getDate() + plus);
-	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 const isDue = (id: string, all = load()) => !all[id] || all[id]!.due <= day();
+/** 保存先の返事を待つ長さ。届かなければ、この端末の記録で始める。 */
+const WAIT = 5000;
+const synced = () => Promise.race([sync(), new Promise((r) => setTimeout(r, WAIT))]).catch(() => {});
 const shuffle = <T>(list: T[]) => {
 	for (let i = list.length - 1; i > 0; i--) {
 		const j = Math.floor(Math.random() * (i + 1));
@@ -36,9 +26,27 @@ class CsQuiz extends HTMLElement {
 			q.querySelector('.cs-next')!.addEventListener('click', () => this.next());
 		}
 		this.querySelector('.cs-again')!.addEventListener('click', () => this.start(this.questions));
-		const all = load();
-		const due = this.questions.filter((q) => isDue(this.id_(q), all));
+		void this.open();
+	}
+
+	private async open() {
+		this.querySelector('.cs-count')!.textContent = '学習の記録を読み込んでいます';
+		await synced();
+		const due = this.due();
 		due.length ? this.start(due) : this.finish('今日の分は終わっています。');
+		// 開いたままの画面に戻ったとき、終わっていて、新しい分があれば始める。
+		document.addEventListener('visibilitychange', async () => {
+			const idle = () => document.visibilityState === 'visible' && !this.querySelector<HTMLElement>('.cs-done')!.hidden;
+			if (!idle()) return;
+			await synced();
+			const due = this.due();
+			if (idle() && due.length) this.start(due);
+		});
+	}
+
+	private due() {
+		const all = load();
+		return this.questions.filter((q) => isDue(this.id_(q), all));
 	}
 
 	private get questions() {
@@ -53,13 +61,17 @@ class CsQuiz extends HTMLElement {
 		const basic = (q: HTMLElement) => q.dataset.level === 'basic';
 		this.queue = [...list.filter(basic), ...shuffle(list.filter((q) => !basic(q)))];
 		this.querySelector<HTMLElement>('.cs-done')!.hidden = true;
+		this.querySelector('.cs-saved')!.textContent = '';
 		this.show();
 	}
 
 	private show() {
 		for (const q of this.questions) q.hidden = true;
 		const q = this.queue[0];
-		if (!q) return this.finish(`${this.total}問中${this.total - this.missed.size}問を一度で正解しました。`);
+		if (!q) {
+			this.finish(`${this.total}問中${this.total - this.missed.size}問を一度で正解しました。`);
+			return void this.send();
+		}
 		const box = q.querySelector('.cs-choices')!;
 		const buttons = shuffle([...box.querySelectorAll<HTMLButtonElement>('button')]);
 		for (const b of buttons) {
@@ -81,17 +93,10 @@ class CsQuiz extends HTMLElement {
 		if (!right) chosen.classList.add('wrong');
 
 		const id = this.id_(q);
-		const all = load();
 		// 間違えたものは、この回の最後にもう一度出す。そこで正解しても間隔は最初からにする。
-		if (right && !this.missed.has(id)) {
-			const step = Math.min((all[id]?.step ?? -1) + 1, STEPS.length - 1);
-			all[id] = { step, due: day(STEPS[step]) };
-		} else if (right) all[id] = { step: 0, due: day(STEPS[0]) };
-		else {
-			this.missed.add(id);
-			all[id] = { step: -1, due: day() };
-		}
-		localStorage.setItem(KEY, JSON.stringify(all));
+		if (!right) this.missed.add(id);
+		// まだ出す日でないカードを解き直して正解しても、間隔は延ばさない。
+		if (!right || isDue(id)) record(id, !right ? -1 : this.missed.has(id) ? 0 : Math.min((load()[id]?.step ?? -1) + 1, STEPS.length - 1));
 		if (!right) this.queue.push(q);
 
 		const box = q.querySelector<HTMLElement>('.cs-answer')!;
@@ -106,6 +111,18 @@ class CsQuiz extends HTMLElement {
 		this.show();
 	}
 
+	/** ひと回りの分をまとめて保存する。 */
+	private async send() {
+		const status = this.querySelector('.cs-saved')!;
+		status.textContent = '保存しています';
+		try {
+			await flush();
+			status.textContent = '進み具合を保存しました';
+		} catch (error) {
+			status.textContent = `この端末に残しました。次に開いたとき送り直します（${(error as Error).message}）`;
+		}
+	}
+
 	private finish(text: string) {
 		const all = load();
 		const dates = this.questions.map((q) => all[this.id_(q)]?.due).filter((d): d is string => !!d).sort();
@@ -118,6 +135,14 @@ class CsQuiz extends HTMLElement {
 
 class CsDue extends HTMLElement {
 	connectedCallback() {
+		this.show();
+		const update = () => sync().then(() => this.show(), () => {});
+		void update();
+		// 「戻る」で前の画面のまま表示されたとき
+		addEventListener('pageshow', (e) => e.persisted && (this.show(), void update()));
+	}
+
+	private show() {
 		const ids: string[] = JSON.parse(this.dataset.ids ?? '[]');
 		const all = load();
 		const n = ids.filter((id) => isDue(`${this.dataset.key}#${id}`, all)).length;

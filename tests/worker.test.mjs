@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
-import worker, { handleRatings, refusal } from '../worker/index.ts';
+import { studyFile } from '../lib/study.mjs';
+import worker, { handleApi, refusal } from '../worker/index.ts';
 
 const KEY = '2026-12-31/llm-news/example';
 const env = {
@@ -43,7 +44,7 @@ test('本人だけを通し、開けない理由を値なしで伝える', async
 });
 
 test('設定前やログイン前は、どのページも中身を返さない', async () => {
-	for (const path of ['/', '/2026-12-31/', '/_astro/a.css', '/api/ratings', '/anki/all.txt']) {
+	for (const path of ['/', '/2026-12-31/', '/_astro/a.css', '/api/ratings', '/api/study', '/anki/all.txt']) {
 		const res = await worker.fetch(new Request(`https://x.example${path}`), { ASSETS: env.ASSETS });
 		assert.equal(res.status, 403, path);
 		assert.doesNotMatch(await res.text(), /private/);
@@ -68,11 +69,11 @@ test('採点を GitHub に書き、重なったら読み直す', async () => {
 		return Response.json({});
 	};
 	const put = (body, headers = {}) =>
-		handleRatings(new Request('https://x.example/api/ratings', { method: 'PUT', headers: { origin: 'https://x.example', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
+		handleApi(new Request('https://x.example/api/ratings', { method: 'PUT', headers: { origin: 'https://x.example', 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env);
 	assert.equal((await put({ key: KEY, stars: 4, comment: '日本語', study: true, updatedAt: '2026-12-31T02:00:00Z' })).status, 200);
 	assert.match(calls[0][1], /^https:\/\/api\.github\.com\/repos\/owner\/stacks\/contents\/ratings\/items\/2026\//);
 
-	const got = await (await handleRatings(new Request(`https://x.example/api/ratings?key=${KEY}`), env)).json();
+	const got = await (await handleApi(new Request(`https://x.example/api/ratings?key=${KEY}`), env)).json();
 	assert.equal(got.ratings[0].comment, '日本語');
 	assert.equal(got.ratings[0].study, true);
 
@@ -86,4 +87,51 @@ test('採点を GitHub に書き、重なったら読み直す', async () => {
 
 	assert.equal((await put({ key: KEY, stars: 3 }, { origin: 'https://evil.example' })).status, 403);
 	assert.equal((await put({ key: '../../x', stars: 3 })).status, 400);
+});
+
+test('学習の進み具合を GitHub にまとめて書き、カードごとに新しいほうを残す', async () => {
+	const files = {};
+	const puts = [];
+	let conflicts = 1;
+	globalThis.fetch = async (url, init = {}) => {
+		const path = new URL(url).pathname.split('/contents/')[1];
+		if (init.method !== 'PUT') {
+			if (path === 'study') return Object.keys(files).length ? Response.json([...Object.keys(files), 'study/memo.txt'].map((p) => ({ path: p }))) : new Response('{}', { status: 404 });
+			return files[path] ? Response.json(files[path]) : new Response('{}', { status: 404 });
+		}
+		const body = JSON.parse(init.body);
+		if (conflicts-- > 0) {
+			// 読んだあとに、もう1台が先に書いた
+			files[path] = { sha: 'other', content: Buffer.from(studyFile({ [KEY]: { b: { step: 2, due: '2027-01-08', at: '2027-01-01T00:00:00.000Z' } } })).toString('base64') };
+			return new Response('{}', { status: 409 });
+		}
+		assert.equal(body.sha, files[path]?.sha);
+		puts.push(body.message);
+		files[path] = { sha: `s${puts.length}`, content: body.content };
+		return Response.json({});
+	};
+	const card = (step, at, due = '2027-01-03') => ({ step, due, at });
+	const put = (study, headers = {}) =>
+		handleApi(new Request('https://x.example/api/study', { method: 'PUT', headers: { origin: 'https://x.example', 'content-type': 'application/json', ...headers }, body: JSON.stringify({ study }) }), env);
+	const get = async () => (await (await handleApi(new Request('https://x.example/api/study'), env)).json()).study;
+	assert.deepEqual(await get(), {});
+	const old = { a: card(0, '2026-12-31T01:00:00.000Z'), b: card(0, '2026-12-30T00:00:00.000Z') };
+	const res = await put({ [KEY]: old });
+	assert.equal(res.status, 200);
+	const seen = await get();
+	assert.deepEqual([seen[KEY].a.step, seen[KEY].b.step], [0, 2]);
+	assert.deepEqual((await res.json()).study, seen); // 送った分の、合わせたあとの値が返る
+	assert.deepEqual(puts, ['学習の進み具合を保存']);
+	await put({ [KEY]: old }); // 同じものを送り直しても、コミットは増えない
+	assert.equal(puts.length, 1);
+
+	assert.equal((await put({ [KEY]: old }, { origin: 'https://evil.example' })).status, 403);
+	for (const bad of [{ '../../x': old }, { [KEY]: { 'A/b': old.a } }, { [KEY]: { a: { ...old.a, step: 9 } } }, { [KEY]: { a: { ...old.a, due: 'x' } } }, { [KEY]: { a: { ...old.a, at: 'x' } } }, [], undefined])
+		assert.equal((await put(bad)).status, 400);
+	assert.equal((await put({ [KEY]: Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`c${i}`, old.a])) })).status, 413);
+
+	// 壊れたファイルは、空とみなして上書きしない
+	files['study/2026.json'].content = Buffer.from('{').toString('base64');
+	assert.equal((await put({ [KEY]: old })).status, 400);
+	assert.equal(puts.length, 1);
 });

@@ -8,6 +8,7 @@ const waiting = (await ratings()).filter((r) => r.study && !have.has(r.key));
 ---
 <StarlightPage frontmatter={{ title: '学習カード', tableOfContents: false }}>
 	<p>トピックのページで「学習カードにする」を押したものが、次の朝の回でここに並びます。未知度の☆が3つ以上なら、前提の用語や記号を問う基礎の問題から始まります。</p>
+	{list.length > 0 && <p>学習の進み具合は保存され、どの端末でも続きから学べます。</p>}
 	{list.length > 0 && (
 		<ul class="cs-days">
 			{list.map((d) => (

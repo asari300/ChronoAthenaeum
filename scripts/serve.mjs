@@ -1,11 +1,11 @@
-// 作ったサイト（dist）を手元で見るためのサーバー。採点は WanderersStacks のファイルに保存する。
+// 作ったサイト（dist）を手元で見るためのサーバー。採点と学習の進み具合は WanderersStacks のファイルに保存する。
 //   npm run serve            http://localhost:4327/
 //   CHRONO_PORT / CHRONO_HOST で待ち受け先、CHRONO_ALLOWED_HOSTS で許す名前（カンマ区切り）を変えられる。
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { byteRange } from '../lib/range.mjs';
-import { ratingsHandler } from '../lib/ratings-api.mjs';
+import { apiHandler, isApi } from '../lib/ratings-api.mjs';
 import { ROOT, STACKS } from '../lib/stacks.mjs';
 
 const TYPES = {
@@ -15,7 +15,7 @@ const TYPES = {
 };
 
 export function createServer({ dist = path.join(ROOT, 'dist'), stacksDir = STACKS, extraHosts = [] } = {}) {
-	const ratings = ratingsHandler({ stacksDir, extraHosts });
+	const api = apiHandler({ stacksDir, extraHosts });
 	return http.createServer((req, res) => {
 		let pathname;
 		try {
@@ -24,7 +24,7 @@ export function createServer({ dist = path.join(ROOT, 'dist'), stacksDir = STACK
 			res.writeHead(400).end();
 			return;
 		}
-		if (pathname === '/api/ratings') return void ratings(req, res);
+		if (isApi(pathname)) return void api(req, res);
 		if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405).end();
 		const target = path.join(dist, path.normalize(pathname));
 		if (target !== dist && !target.startsWith(dist + path.sep)) return void res.writeHead(403).end();

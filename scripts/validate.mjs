@@ -9,7 +9,7 @@ import { backfilledDays } from '../lib/backfill.mjs';
 import { addDays, dayStart, weekRange } from '../lib/dates.mjs';
 import { brokenCards, deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
 import { mathml } from '../lib/math.mjs';
-import { readRatings } from '../lib/ratings.mjs';
+import { readRatings, readStudy } from '../lib/ratings.mjs';
 import { readingChars } from '../lib/reading.mjs';
 import { FULLTEXT_LICENSES, NO_EMPTY_FROM, stackFields } from '../lib/schema.mjs';
 import { STACKS, loadFoundations, loadTasks, readPages } from '../lib/stacks.mjs';
@@ -183,6 +183,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		await readRatings(STACKS);
 	} catch (error) {
 		errors.push(`ratings/items: ${error.message}`);
+	}
+	try {
+		await readStudy(STACKS);
+	} catch (error) {
+		errors.push(error.message);
 	}
 	const deep = readDeep(STACKS);
 	for (const d of deep) {
