@@ -34,41 +34,45 @@ async def _(json, mo, sys):
         import js
 
         _res = await js.fetch(f"{js.self.location.origin}/data/words.json")
-        topics = json.loads(await _res.text())["topics"]
+        _data = json.loads(await _res.text())
     else:
         import os
         import urllib.request
 
         _base = os.environ.get("CHRONO_URL", "http://localhost:4327")
         with urllib.request.urlopen(f"{_base}/data/words.json") as _f:
-            topics = json.load(_f)["topics"]
+            _data = json.load(_f)
+    topics, axes = _data["topics"], {a["label"]: a["id"] for a in _data["axes"]}
     mo.stop(not topics, mo.md("まだトピックがありません。"))
-    return (topics,)
+    return axes, topics
 
 
 @app.cell(hide_code=True)
-def _(mo, topics):
+def _(axes, mo, topics):
     _dates = sorted({t["date"] for t in topics})
     fields = mo.ui.multiselect(sorted({t["field"] for t in topics}), label="分野")
     countries = mo.ui.multiselect(sorted({c for t in topics for c in t["countries"]}), label="国")
     start = mo.ui.dropdown(_dates, value=_dates[0], label="いつから")
     end = mo.ui.dropdown(_dates, value=_dates[-1], label="いつまで")
-    stars = mo.ui.dropdown({"すべて": 0, "☆3以上": 3, "☆4以上": 4, "☆5": 5}, value="すべて", label="自分の採点")
+    axis = mo.ui.dropdown(axes, value=next(iter(axes)), label="☆の軸")
+    stars = mo.ui.dropdown({"すべて": 0, "☆3以上": 3, "☆4以上": 4, "☆5": 5}, value="すべて", label="自分の☆")
     how = mo.ui.dropdown({"出てくるトピックの数": "topics", "出てくる回数": "count"}, value="出てくるトピックの数", label="数え方")
+    past = mo.ui.checkbox(label="過去の出来事も含める")
     top = mo.ui.slider(10, 50, step=5, value=20, label="上位", show_value=True)
-    mo.hstack([fields, countries, start, end, stars, how, top], wrap=True, justify="start", gap=1)
-    return countries, end, fields, how, stars, start, top
+    mo.hstack([fields, countries, start, end, axis, stars, how, top, past], wrap=True, justify="start", gap=1)
+    return axis, countries, end, fields, how, past, stars, start, top
 
 
 @app.cell(hide_code=True)
-def _(countries, end, fields, mo, stars, start, topics):
+def _(axis, countries, end, fields, mo, past, stars, start, topics):
     picked = [
-        t
+        {**t, "☆": t["stars"].get(axis.value, 0)}
         for t in topics
-        if (not fields.value or t["field"] in fields.value)
+        if (past.value or not t["lookback"])
+        and (not fields.value or t["field"] in fields.value)
         and (not countries.value or set(countries.value) & set(t["countries"]))
         and start.value <= t["date"] <= end.value
-        and t["stars"] >= stars.value
+        and t["stars"].get(axis.value, 0) >= stars.value
     ]
     mo.stop(not picked, mo.md("条件に合うトピックがありません。絞り込みをゆるめてください。"))
     return (picked,)
@@ -127,7 +131,7 @@ def _(Counter, math, mo, picked, word):
         ((w, k, _score(k, _df[word.value], _df[w], len(_sets))) for w, k in _with.items() if w != word.value),
         key=lambda x: (-x[2], -x[1], x[0]),
     )[:20]
-    _titles = [{"日付": t["date"], "分野": t["field"], "トピック": t["title"], "☆": t["stars"] or None} for t, s in zip(picked, _sets) if word.value in s]
+    _titles = [{"日付": t["date"], "分野": t["field"], "トピック": t["title"], "☆": t["☆"] or None} for t, s in zip(picked, _sets) if word.value in s]
     mo.hstack(
         [
             mo.ui.table([{"言葉": w, "同じトピックの数": k} for w, k, _ in _near], selection=None, label="関わりの強い順", page_size=10),
@@ -143,8 +147,8 @@ def _(Counter, math, mo, picked, word):
 @app.cell(hide_code=True)
 def _(mo, picked):
     # 好みの傾向: ☆4以上と☆2以下で、出てくる割合の差が大きい言葉。
-    _hi = [t for t in picked if t["stars"] >= 4]
-    _lo = [t for t in picked if 1 <= t["stars"] <= 2]
+    _hi = [t for t in picked if t["☆"] >= 4]
+    _lo = [t for t in picked if 1 <= t["☆"] <= 2]
     if len(_hi) >= 5 and len(_lo) >= 5:
 
         def _share(group, w):

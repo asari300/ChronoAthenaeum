@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isoWeek, jstDate, todayJst, weekRange } from '../lib/dates.mjs';
+import { AXES, starsOf } from '../lib/rating-key.mjs';
 import { readRatings } from '../lib/ratings.mjs';
 import { STACKS, loadTasks, readPages } from '../lib/stacks.mjs';
 
@@ -20,25 +21,29 @@ const inline = (text) => text
 export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 	const { from, to } = weekRange(week);
 	const inWeek = (date) => date >= from && date <= to;
-	const rated = ratings.filter((r) => inWeek(jstDate(r.updatedAt)) && (r.stars > 0 || r.comment));
-	const scored = rated.filter((r) => r.stars > 0);
+	const rated = ratings.filter((r) => inWeek(jstDate(r.updatedAt)) && (AXES.some((x) => starsOf(r, x.id)) || r.comment));
+	const scored = rated.filter((r) => AXES.some((x) => starsOf(r, x.id)));
+	/** その軸に付けたものだけの平均。付けていないものは、低い採点と混ぜない。 */
+	const averageOf = (list, axis) => average(list.map((r) => starsOf(r, axis)).filter(Boolean));
+	const averages = AXES.map((x) => ({ ...x, n: scored.filter((r) => starsOf(r, x.id)).length })).filter((x) => x.n).map((x) => `${x.label} ${averageOf(scored, x.id)}（${x.n}件）`).join('、');
 	const topics = pages.filter((p) => p.data?.level === 'topic');
 	const title = (r) => topics.find((t) => t.id === r.key)?.data.title ?? r.title ?? r.key;
-	const done = new Set(ratings.filter((r) => r.stars > 0).map((r) => r.key));
+	const done = new Set(ratings.filter((r) => starsOf(r)).map((r) => r.key));
 	const collected = topics.filter((t) => inWeek(t.data.date));
 	const missed = collected.filter((t) => !done.has(t.id));
-	const link = (r) => `[${inline(title(r))}](../../${r.key}/)`;
-	const byStars = [...scored].sort((a, b) => b.stars - a.stars || a.key.localeCompare(b.key));
+	const old = new Set(topics.filter((t) => t.data.lookback).map((t) => t.id));
+	const link = (r) => `[${inline(title(r))}](../../${r.key}/)${old.has(r.key) ? '（過去の出来事）' : ''}`;
+	const byStars = [...scored].sort((a, b) => starsOf(b) - starsOf(a) || a.key.localeCompare(b.key));
 
 	const rows = tasks
 		.map((t) => ({ t, list: scored.filter((r) => r.task === t.id) }))
 		.filter(({ list }) => list.length)
 		.map(({ t, list }) => {
 			const impacts = list.map((r) => r.impact).filter(Boolean);
-			return `| ${t.label} | ${list.length} | ${average(list.map((r) => r.stars))} | ${average(impacts)} |`;
+			return `| ${t.label} | ${list.length} | ${AXES.map((x) => averageOf(list, x.id)).join(' | ')} | ${average(impacts)} |`;
 		});
 	const count = `済 ${collected.length - missed.length} / 蒐集 ${collected.length}`;
-	const summary = `${count}。${scored.length ? `この週に付けた☆の平均は ${average(scored.map((r) => r.stars))}` : 'この週に付けた☆はありません'}。`;
+	const summary = `${count}。${scored.length ? `この週に付けた☆の平均は、${averages}` : 'この週に付けた☆はありません'}。`;
 
 	const out = [
 		'---',
@@ -48,7 +53,7 @@ export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 		`period: { from: "${from}", to: "${to}" }`,
 		'---',
 		'',
-		`採点が済んだトピックは **${collected.length - missed.length}件**、集めたトピックは **${collected.length}件**です。${scored.length ? `この週に付けた☆の平均は ${average(scored.map((r) => r.stars))} でした。` : ''}`,
+		`採点が済んだ（関心度を付けた）トピックは **${collected.length - missed.length}件**、集めたトピックは **${collected.length}件**です。${scored.length ? `この週に付けた☆の平均は、${averages} でした。` : ''}`,
 		'',
 		'## 所見',
 		'',
@@ -58,9 +63,9 @@ export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 		'',
 	];
 	if (rows.length)
-		out.push('## テーマごとの平均', '', '| テーマ | 件数 | 自分の☆ | 影響度の見立て |', '| --- | ---: | ---: | ---: |', ...rows, '');
+		out.push('## テーマごとの平均', '', `| テーマ | 件数 | ${AXES.map((x) => x.label).join(' | ')} | 影響度の見立て |`, `| --- | ---: | ${AXES.map(() => '---:').join(' | ')} | ---: |`, ...rows, '');
 	if (byStars.length)
-		out.push('## 採点したもの', '', ...byStars.map((r) => `- ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} ${link(r)}`), '');
+		out.push('## 採点したもの', '', ...byStars.map((r) => `- ${link(r)}: ${AXES.filter((x) => starsOf(r, x.id)).map((x) => `${x.label} ${'★'.repeat(starsOf(r, x.id))}`).join('、')}`), '');
 	const comments = rated.filter((r) => r.comment);
 	if (comments.length) out.push('## コメント', '', ...comments.map((r) => `- ${link(r)}: ${inline(r.comment)}`), '');
 	if (missed.length) out.push('## まだ採点していないもの', '', ...missed.map((t) => `- ${link({ key: t.id })}`), '');

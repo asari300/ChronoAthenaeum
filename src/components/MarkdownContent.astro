@@ -57,14 +57,14 @@ if ((level === 'weekly' || level === 'monthly') && data.period) {
 		<div class="cs-cards">{topics.map((t) => <TopicCard topic={t} />)}</div>
 	</section>
 )}
-{(level === 'weekly' || level === 'monthly') && data.period && <Stats from={data.period.from} to={data.period.to} />}
+{(level === 'weekly' || level === 'monthly' || level === 'ratings') && data.period && <Stats from={data.period.from} to={data.period.to} />}
 {ranked.length > 0 && (
 	<section class="cs-task not-content" aria-labelledby="cs-ranked">
 		<header><h2 id="cs-ranked">期間中の主なトピック</h2></header>
 		<div class="cs-cards">{ranked.map((t) => <TopicCard topic={t} showTask showDate />)}</div>
 	</section>
 )}
-{level === 'topic' && <div class="not-content"><Rating key_={id} title={data.title} impact={data.impact} /></div>}
+{level === 'topic' && <div class="not-content"><Rating key_={id} title={data.title} impact={data.impact} mode="full" /></div>}
 {level === 'topic' && (
 	<section class="cs-sources not-content" aria-labelledby="cs-sources">
 		<h2 id="cs-sources">出典</h2>

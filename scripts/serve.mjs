@@ -53,5 +53,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	const port = Number(process.env.CHRONO_PORT ?? 4327);
 	const host = process.env.CHRONO_HOST ?? '127.0.0.1';
 	const extraHosts = (process.env.CHRONO_ALLOWED_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean);
-	createServer({ extraHosts }).listen(port, host, () => console.log(`時流蒐集院: http://localhost:${port}/`));
+	createServer({ extraHosts }).listen(port, host, () => console.log(`黄昏蒐集館: http://localhost:${port}/`));
 }

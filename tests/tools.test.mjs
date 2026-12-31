@@ -5,9 +5,10 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
 import { execFileSync } from 'node:child_process';
+import { MAIN, mergeRating, starsOf } from '../lib/rating-key.mjs';
 import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, syncRatings, writeRating } from '../lib/ratings.mjs';
 import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
-import { DAILY_TOPICS, planFor } from '../scripts/plan.mjs';
+import { DAILY_TOPICS, planFor, usedBefore } from '../scripts/plan.mjs';
 import { createServer } from '../scripts/serve.mjs';
 import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
@@ -58,10 +59,56 @@ test('計画: どの曜日も同じ件数になる', () => {
 	for (let d = 4; d <= 17; d++) {
 		const date = `2027-01-${String(d).padStart(2, '0')}`;
 		const plan = planFor(date, { tasks, foundations, pages: d === 4 ? day : [] });
-		const total = plan.tasks.reduce((n, t) => n + t.topics, 0) + plan.digests.length + Number(plan.deepDive);
+		const total = plan.tasks.reduce((n, t) => n + t.topics, 0) - plan.shared.reduce((n, g) => n + g.tasks.length - g.topics, 0) + plan.digests.length + Number(plan.deepDive);
 		assert.equal(total, DAILY_TOPICS, date);
 		assert.equal(plan.deepDive, [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()), date);
 	}
+});
+
+test('計画: 毎週すべてのテーマを確かめ、LLM と CAE は毎日ある', () => {
+	const seen = new Map();
+	const day = [{ id: '2027-01-05', data: { level: 'day', date: '2027-01-05' } }]; // 月曜は週のまとめが1件分
+	for (let d = 11; d <= 17; d++) {
+		const plan = planFor(`2027-01-${d}`, { tasks, foundations, pages: d === 11 ? day : [] });
+		for (const t of plan.tasks) seen.set(t.id, (seen.get(t.id) ?? 0) + t.topics);
+		assert.ok(plan.tasks.every((t) => t.topics > 0));
+		assert.deepEqual(plan.shared.map((g) => [g.tasks.length, g.topics]), [[2, 1]]);
+	}
+	assert.equal(seen.size, tasks.length);
+	assert.deepEqual(['llm-news', 'cae-news', 'cv-news', 'minecraft-news'].map((id) => seen.get(id)), [7, 7, 4, 3]);
+});
+
+test('過去の出来事: 印、重なり、「無し」の禁止', () => {
+	const at = '2027-01-02T00:00:00Z';
+	const base = (id, data, date = '2027-01-02') => ({ id, file: `days/2027/${id}/index.md`, body: '', data: { title: 't', summary: 's', model: ['不明'], date, ...data } });
+	const source = (url) => ({ title: 't', url, retrieved: at, countries: ['US'] });
+	const make = (task, topic = {}, url = 'https://example.com/a', extra = []) => [
+		{ ...base('2027-01-02', { level: 'day' }) },
+		base('2027-01-02/zig', { level: 'task', task: 'zig', status: 'lookback', checkedUntil: at, ...task }),
+		base('2027-01-02/zig/x', { level: 'topic', task: 'zig', section: 'core', impact: 4, impactReason: 'r', certainty: 'confirmed', openness: 'open', sources: [source(url)], lookback: { date: '2024-03', id: 'old-event' }, ...topic }),
+		{ ...base('2027-01-02/zig/x/origin', { level: 'origin', task: 'zig', original: { title: 't', url, retrieved: at } }), file: 'days/2027/2027-01-02/zig/x/origin.md' },
+		...extra,
+	];
+	const errors = (...a) => check(make(...a), { tasks, foundations });
+	assert.deepEqual(errors({}), []);
+	assert.equal(errors({ status: 'ok' }).length, 1);
+	assert.equal(errors({}, { lookback: { date: '2027-01-02', id: 'old-event' } }).length, 1);
+	assert.equal(errors({}, { impact: 2 }).length, 1);
+	const earlier = (over) => [{ ...base('2027-01-01/zig/y', { level: 'topic', task: 'zig', ...over }, '2027-01-01') }];
+	const same = (list) => list.filter((e) => /同じ/.test(e)).length;
+	assert.equal(same(errors({}, {}, undefined, earlier({ sources: [source('https://example.com/a')] }))), 1);
+	assert.equal(same(errors({}, {}, undefined, earlier({ sources: [source('https://example.com/b')], lookback: { date: '2024', id: 'old-event' } }))), 1);
+	assert.ok(check(make({}).slice(0, 2).map((p) => (p.data.level === 'task' ? { ...p, data: { ...p.data, status: 'none' } } : p)), { tasks, foundations }).some((e) => /過去の出来事/.test(e)));
+	assert.deepEqual(usedBefore(make({}), ['https://www.example.com/a/#x']).map((f) => f.id), ['2027-01-02/zig/x']);
+	assert.deepEqual(usedBefore(make({}), ['nothing']), []);
+});
+
+test('計画: 同じ日に Part 2 を足す', () => {
+	const pages = [{ id: '2026-12-31', data: { level: 'day', date: '2026-12-31' } }];
+	const plan = planFor('2026-12-31', { tasks, foundations, pages, part: 2, only: ['python', 'rumoca', 'openmodelica'] });
+	assert.deepEqual(plan.tasks.map((t) => [t.id, t.topics]), [['rumoca', 1], ['openmodelica', 1], ['python', 1]]);
+	assert.deepEqual([plan.part, plan.digests, plan.deepDive, plan.nextFoundation, plan.shared], [2, [], false, null, []]);
+	assert.throws(() => planFor('2026-12-31', { tasks, foundations, pages, part: 2, only: ['nope'] }), /nope/);
 });
 
 test('計画: 学習の印が付き、カードがまだ無いものだけを出す', () => {
@@ -107,7 +154,7 @@ test('採点: 形の検査、保存、古い上書きの拒否', async () => {
 	await writeRating(d, { key: KEY, stars: 4, comment: '良い', updatedAt: '2026-12-31T02:00:00Z' });
 	await writeRating(d, { key: KEY, stars: 1, updatedAt: '2026-12-31T01:00:00Z' });
 	const [r] = await readRatings(d);
-	assert.equal(r.stars, 4);
+	assert.equal(starsOf(r), 4);
 	assert.equal(r.comment, '良い');
 });
 
@@ -116,7 +163,28 @@ test('採点: frontmatter とコメントの往復', () => {
 		const r = normalizeRating({ key: KEY, title: 'コロン: と "引用符" と #', impact: 3, stars: 2, study: true, comment, updatedAt: '2026-12-31T02:00:00Z' });
 		assert.deepEqual(parseRating(ratingFile(r)), r);
 	}
-	assert.match(ratingFile(normalizeRating({ key: KEY, stars: 5 })), /^---\nkey: .*\n[\s\S]*stars: 5\n/);
+	assert.match(ratingFile(normalizeRating({ key: KEY, stars: { interest: 5, taste: 2 } })), /^---\nkey: .*\n[\s\S]*\nstars: { interest: 5, taste: 2 }\n/);
+});
+
+test('採点: 前の形を失わずに読み、軸ごとに新しいほうを残す', () => {
+	const old = parseRating('---\nkey: "2026-12-31/llm-news/example"\ntitle: "例"\nimpact: 3\nstars: 4\nstudy: true\nupdatedAt: "2026-12-31T02:00:00.000Z"\n---\n\n前のコメント\n');
+	assert.deepEqual([old.stars, old.study, old.comment, old.impact], [{ [MAIN]: 4 }, true, '前のコメント', 3]);
+	const at = (t, change) => normalizeRating({ key: KEY, title: '例', ...change, updatedAt: `2026-12-31T0${t}:00:00Z` });
+	// 日ごとのページの1回押しは、ほかの軸、コメント、学習の印を消さない
+	const phone = at(4, { stars: { interest: 1 } });
+	const laptop = at(3, { stars: { importance: 5, taste: 2 }, comment: '後のコメント' });
+	const [x, y] = [mergeRating(mergeRating(old, phone), laptop), mergeRating(laptop, mergeRating(phone, old))];
+	assert.deepEqual(x, y);
+	assert.deepEqual([x.stars, x.study, x.comment, x.impact], [{ interest: 1, importance: 5, taste: 2 }, true, '後のコメント', 3]);
+	assert.deepEqual(parseRating(ratingFile(x)), x);
+	// 古い画面から届く前の形（コメント無し）でも消えない。取り消しと、コメントを消すことはできる
+	assert.equal(mergeRating(x, normalizeRating({ key: KEY, stars: 3, comment: '', study: false, updatedAt: '2026-12-31T05:00:00Z' })).comment, '後のコメント');
+	const cleared = mergeRating(x, normalizeRating({ key: KEY, stars: { interest: 0 }, comment: '', changedAt: { interest: '2026-12-31T06:00:00Z', comment: '2026-12-31T06:00:00Z' } }));
+	assert.deepEqual([starsOf(cleared), starsOf(cleared, 'importance'), cleared.comment], [0, 5, '']);
+	// 時計の進んだ端末が、いつまでも勝たない
+	assert.equal(normalizeRating({ key: KEY, stars: { interest: 1 }, updatedAt: '2099-01-01T00:00:00Z' }, new Date('2026-12-31T00:00:00Z')).updatedAt, '2026-12-31T00:00:00.000Z');
+	assert.throws(() => normalizeRating({ key: KEY, stars: { interest: 6 } }));
+	assert.throws(() => normalizeRating({ key: KEY, stars: { __proto__x: 1 } }));
 });
 
 test('採点: 2台で同じ記事を採点しても衝突せず、新しいほうが残る', async () => {
@@ -137,6 +205,7 @@ test('採点: 2台で同じ記事を採点しても衝突せず、新しいほ�
 
 	const other = '2026-12-31/cv-news/other';
 	await writeRating(a, { key: KEY, stars: 2, comment: '先', updatedAt: '2026-12-31T01:00:00Z' });
+	await writeRating(a, { key: KEY, stars: { taste: 4 }, updatedAt: '2026-12-31T01:30:00Z' });
 	await writeRating(b, { key: KEY, stars: 5, comment: '後', updatedAt: '2026-12-31T02:00:00Z' });
 	await writeRating(b, { key: other, stars: 3, updatedAt: '2026-12-31T02:00:00Z' });
 	// 朝の収集が、間に記事を送る
@@ -148,8 +217,8 @@ test('採点: 2台で同じ記事を採点しても衝突せず、新しいほ�
 	assert.equal(await syncRatings(b), true);
 	assert.equal(await syncRatings(a), false);
 	for (const at of [a, b]) {
-		const got = Object.fromEntries((await readRatings(at)).map((r) => [r.key, [r.stars, r.comment]]));
-		assert.deepEqual(got, { [KEY]: [5, '後'], [other]: [3, ''] });
+		const got = Object.fromEntries((await readRatings(at)).map((r) => [r.key, [starsOf(r), starsOf(r, 'taste'), r.comment]]));
+		assert.deepEqual(got, { [KEY]: [5, 4, '後'], [other]: [3, 0, ''] });
 		assert.equal(await fs.readFile(path.join(at, 'article.md'), 'utf8'), '記事');
 	}
 	// 採点以外の変更があるときは、勝手に捨てずに止まる
@@ -175,7 +244,7 @@ test('サーバー: 保存でき、よそのサイトとフォルダの外は拒
 		assert.equal((await put({ origin: 'https://evil.example' })).status, 403);
 		assert.equal((await put({})).status, 403);
 		assert.equal((await put({ origin: base, 'content-type': 'text/plain' })).status, 415);
-		assert.equal((await (await fetch(`${base}/api/ratings`)).json()).ratings[0].stars, 5);
+		assert.equal((await (await fetch(`${base}/api/ratings`)).json()).ratings[0].stars.interest, 5);
 		assert.equal(await (await fetch(`${base}/`)).text(), 'top');
 		assert.notEqual(await (await fetch(`${base}/..%2fsecret.txt`)).text(), 'secret');
 	} finally {
@@ -185,12 +254,12 @@ test('サーバー: 保存でき、よそのサイトとフォルダの外は拒
 
 test('集計: 平均、未採点、コメントの無害化、所見の維持', () => {
 	const ratings = [
-		{ key: KEY, task: 'llm-news', stars: 4, impact: 3, comment: '表 | と <b>HTML</b> [x](javascript:1)', title: '例', updatedAt: '2026-12-31T03:00:00Z' },
-		{ key: '2026-12-20/llm-news/old', task: 'llm-news', stars: 1, comment: '', title: '前の週', updatedAt: '2026-12-20T03:00:00Z' },
+		{ key: KEY, task: 'llm-news', stars: { interest: 4, importance: 2 }, impact: 3, comment: '表 | と <b>HTML</b> [x](javascript:1)', title: '例', updatedAt: '2026-12-31T03:00:00Z' },
+		{ key: '2026-12-20/llm-news/old', task: 'llm-news', stars: { interest: 1 }, comment: '', title: '前の週', updatedAt: '2026-12-20T03:00:00Z' },
 	];
 	const topic = (id, title) => ({ id, data: { level: 'topic', date: id.slice(0, 10), title } });
 	const text = summarize('2026-w53', { ratings, tasks, pages: [topic(KEY, '例'), topic('2026-12-31/cv-news/other', '別の例')], commentary: '残す文' });
-	assert.match(text, /済 1 \/ 蒐集 2。この週に付けた☆の平均は 4\.0/);
+	assert.match(text, /済 1 \/ 蒐集 2。この週に付けた☆の平均は、関心度 4\.0（1件）、重要度 2\.0（1件）。/);
 	assert.match(text, /残す文/);
 	assert.doesNotMatch(text, /前の週/);
 	assert.deepEqual(bodyProblems(text.split('---\n').slice(2).join('---\n')), []);
@@ -235,7 +304,7 @@ test('動画: 一部だけの取り寄せ', () => {
 });
 
 test('統計: 未採点を分け、二次情報の国は数えない', () => {
-	const rows = tally([{ key: 'a', g: ['x'] }, { key: 'b', g: ['x', 'y'] }, { key: 'c', g: ['x'] }], [{ key: 'a', stars: 1 }, { key: 'b', stars: 5 }], (t) => t.g.map((id) => ({ id, label: id })));
+	const rows = tally([{ key: 'a', g: ['x'] }, { key: 'b', g: ['x', 'y'] }, { key: 'c', g: ['x'] }], [{ key: 'a', stars: { interest: 1, taste: 2 } }, { key: 'b', stars: { interest: 5 } }], (t) => t.g.map((id) => ({ id, label: id })));
 	assert.deepEqual(rows.map((r) => [r.id, r.total, r.unrated, r.sum, r.average]), [['x', 3, 1, 6, 3], ['y', 1, 0, 5, 5]]);
 	assert.deepEqual(topicCountries([{ countries: ['JP'] }, { countries: ['US'], kind: 'secondary' }]), ['JP']);
 	assert.deepEqual(topicCountries([{ countries: ['不明'] }]), ['不明']);

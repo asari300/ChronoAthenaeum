@@ -2,7 +2,8 @@
 // どの URL（workers.dev、プレビュー、独自ドメイン）でも、Access の署名を確かめられなければ何も返さない。
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { byteRange } from '../lib/range.mjs';
-import { newer, normalizeRating, parseRating, ratingFile, ratingPath } from '../lib/rating-key.mjs';
+import { parseRating, ratingFile } from '../lib/rating-file.mjs';
+import { mergeRating, normalizeRating, ratingPath, sameRating } from '../lib/rating-key.mjs';
 
 export interface Env {
 	ASSETS: { fetch: typeof fetch };
@@ -88,11 +89,12 @@ async function readOne(github: GitHub, key: string) {
 }
 
 async function writeOne(github: GitHub, input: unknown) {
-	const rating = normalizeRating(input);
+	const change = normalizeRating(input);
 	for (let attempt = 0; attempt < 4; attempt++) {
-		const old = await readOne(github, rating.key);
-		// 古い端末の未送信分が、新しい採点を上書きしないようにする。
-		if (old && newer(old.rating, rating) !== rating) return old.rating;
+		const old = await readOne(github, change.key);
+		// 項目ごとに新しいほうを残す。1つの軸だけが届いても、ほかの軸やコメントは消えない。
+		const rating = mergeRating(old?.rating, change);
+		if (old && sameRating(old.rating, rating)) return old.rating;
 		const res = await github(`/contents/${ratingPath(rating.key)}`, {
 			method: 'PUT',
 			body: JSON.stringify({ message: '採点を保存', content: encode(ratingFile(rating)), sha: old?.sha }),

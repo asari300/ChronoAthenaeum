@@ -6,7 +6,7 @@ import { href, labelDate, library } from '../lib/library';
 const lib = await library();
 const latest = lib.days[0];
 ---
-<StarlightPage frontmatter={{ title: latest ? labelDate(latest.data.date!) : '時流蒐集院', description: '最新の1日分', tableOfContents: false }}>
+<StarlightPage frontmatter={{ title: latest ? labelDate(latest.data.date!) : '黄昏蒐集館', description: '最新の1日分', tableOfContents: false }}>
 	{latest ? (
 		<DayStatus date={latest.data.date!} />
 		<p class="cs-lead">{latest.data.summary}</p>

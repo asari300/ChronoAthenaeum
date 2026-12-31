@@ -1,5 +1,5 @@
 ---
-import { href, labelDate, library, sectionOf, taskOf } from '../lib/library';
+import { eventDate, href, labelDate, library, sectionOf, taskOf } from '../lib/library';
 import { OPENNESS, countryName, topicCountries } from '../../lib/origin.mjs';
 import Impact from './Impact.astro';
 import Rating from './Rating.astro';
@@ -33,6 +33,7 @@ const section = sectionOf(data.task, data.section);
 {['weekly', 'monthly'].includes(data.level ?? '') && data.summary && <p class="cs-lead">{data.summary}</p>}
 {data.level === 'topic' && (
 	<div class="cs-topic-head">
+		{data.lookback && <p class="cs-back-note"><span class="cs-back">過去の出来事 {eventDate(data.lookback.date)}</span>新しいニュースではありません。前回から大きな動きが無かったので、さかのぼって取り上げました。</p>}
 		<p class="cs-meta">
 			{section && <span>{section}</span>}
 			<Impact value={data.impact} />
@@ -42,6 +43,6 @@ const section = sectionOf(data.task, data.section);
 			{data.certainty === 'partial' && <span class="cs-warn">一部未確認</span>}
 		</p>
 		{data.impactReason && <p class="cs-reason">{data.impactReason}</p>}
-		<Rating key_={id} title={data.title} impact={data.impact} compact />
+		<Rating key_={id} title={data.title} impact={data.impact} mode="axes" />
 	</div>
 )}

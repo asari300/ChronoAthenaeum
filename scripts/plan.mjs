@@ -1,5 +1,8 @@
 // その日に集めるものと、見る期間を JSON で出す。
 //   node scripts/plan.mjs [YYYY-MM-DD]
+//   node scripts/plan.mjs --used <URL か言葉>   すでに取り上げていないかを、これまでの全部から探す
+//   node scripts/plan.mjs 2026-12-31 --part 2 --tasks python,rust   同じ日に、選んだテーマだけをもう1回分集める
+import { parseArgs } from 'node:util';
 import { addDays, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
 import { readDecks } from '../lib/cards.mjs';
 import { readRatings } from '../lib/ratings.mjs';
@@ -14,11 +17,11 @@ const DEEP_DAYS = [6, 7];
 /** スライドを読む手間を、トピック何件分とみるか */
 const DEEP_COST = 1;
 /** ニュースに割り当てる順。先に並ぶものから1件ずつ配る。 */
-const NEWS_ORDER = ['llm-news', 'cae-news', 'cv-news', 'minecraft-news'];
+const NEWS = ['llm-news', 'cae-news', 'cv-news', 'minecraft-news'];
 
-export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], model = ['不明'], now = new Date() }) {
+export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], model = ['不明'], part = 1, only = null, now = new Date() }) {
 	const weekday = isoWeekday(date);
-	const due = (task) => task.schedule.type === 'daily' || task.schedule.days.includes(weekday);
+	const due = (task) => only ? only.includes(task.id) : task.schedule.type === 'daily' || task.schedule.days.includes(weekday);
 	const done = new Set(pages.filter((p) => p.data?.level === 'task').map((p) => p.id));
 	const has = (id) => pages.some((p) => p.id === id);
 
@@ -37,9 +40,16 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 			since: last ? new Date(last).toISOString() : fallback,
 			sinceIs: last ? '前回の続き' : `初回（${task.lookback}日前から）`,
 			sections: (task.sections ?? []).map((s) => s.id),
+			share: task.share,
 			repos: task.repos ?? [],
 			focus: task.focus,
 			sources: task.sources ?? [],
+			/** このテーマでこれまでに取り上げたもの（新しい順に30件）。過去の出来事を選ぶときに、重ならないか見る */
+			past: pages
+				.filter((p) => p.data?.level === 'topic' && p.data.task === task.id)
+				.sort((a, b) => b.id.localeCompare(a.id))
+				.slice(0, 30)
+				.map((p) => ({ date: p.data.date, title: p.data.title, ...(p.data.lookback ? { lookback: p.data.lookback.id } : {}) })),
 			alreadyWritten: done.has(`${date}/${task.id}`),
 		};
 	});
@@ -47,42 +57,66 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 	const made = new Set(decks.map((d) => d.data?.key));
 	const study = ratings.filter((r) => r.study && !made.has(r.key)).map(({ key, title, comment }) => ({ key, title, comment }));
 
+	for (const id of only ?? []) if (!tasks.some((t) => t.id === id)) throw new Error(`collect/tasks.yaml に無いテーマです: ${id}`);
+
 	const used = new Set(pages.map((p) => p.data?.foundationId).filter(Boolean));
 	const lastWeek = isoWeek(addDays(date, -7));
 	const lastMonth = previousMonth(date);
 	// 月曜や1日の回が失敗しても、次の日の回が作る。記録が1日も無い期間は作らない。
 	const dates = pages.filter((p) => p.data?.level === 'day').map((p) => p.data.date);
 	const digests = [];
-	if (!has(`weekly/${lastWeek}`) && dates.some((d) => isoWeek(d) === lastWeek))
+	if (!only && !has(`weekly/${lastWeek}`) && dates.some((d) => isoWeek(d) === lastWeek))
 		digests.push({ level: 'weekly', id: lastWeek });
-	if (!has(`monthly/${lastMonth}`) && dates.some((d) => d.startsWith(lastMonth)))
+	if (!only && !has(`monthly/${lastMonth}`) && dates.some((d) => d.startsWith(lastMonth)))
 		digests.push({ level: 'monthly', id: lastMonth });
 
 	// 週1回のソフトは1件ずつ、技術紹介は1件。残りをニュースに配る。
-	const fixed = list.filter((t) => !NEWS_ORDER.includes(t.id));
-	const news = NEWS_ORDER.map((id) => list.find((t) => t.id === id)).filter(Boolean);
-	for (const t of list) t.topics = NEWS_ORDER.includes(t.id) ? 0 : 1;
-	const nextFoundation = foundations.find((f) => !used.has(f.id)) ?? null;
-	const deepDive = DEEP_DAYS.includes(weekday) && nextFoundation !== null;
-	let left = Math.max(DAILY_TOPICS - fixed.length - digests.length * DIGEST_COST - (deepDive ? DEEP_COST : 0), 2);
+	const fixed = list.filter((t) => !NEWS.includes(t.id));
+	const news = NEWS.map((id) => list.find((t) => t.id === id)).filter(Boolean);
+	for (const t of list) t.topics = NEWS.includes(t.id) ? 0 : 1;
+	// 同じ share のテーマは、1件だけふつうの長さ。どれにするかは、動きを見てから集める側が決める。
+	const shared = only ? [] : [...new Set(fixed.map((t) => t.share).filter(Boolean))].map((share) => ({ tasks: fixed.filter((t) => t.share === share).map((t) => t.id), topics: 1 })).filter((g) => g.tasks.length > 1);
+	// 残りは短く書くので、量としては数えない。どのテーマも、担当の日には必ず1件ある。
+	const fixedTopics = fixed.length - shared.reduce((n, g) => n + g.tasks.length - g.topics, 0);
+	const nextFoundation = only && !only.includes('foundations') ? null : foundations.find((f) => !used.has(f.id)) ?? null;
+	const deepDive = !only && DEEP_DAYS.includes(weekday) && nextFoundation !== null;
+	let left = Math.max(DAILY_TOPICS - fixedTopics - digests.length * DIGEST_COST - (deepDive ? DEEP_COST : 0), 2);
 	for (let i = 0; left > 0 && news.length; i = (i + 1) % news.length, left--) news[i].topics++;
+	// 件数が回らなかったニュースは、その日は担当にしない。次の担当の日に、前回の続きから見る。
+	const planned = list.filter((t) => t.topics > 0);
 
 	return {
 		date,
+		/** 2 以上のときは、テーマの index.md に part として書く */
+		part,
 		until: now.toISOString(),
 		/** 記事の model に書く値。利用者が決めたもので、推測では書かない */
 		model,
 		folder: `days/${date.slice(0, 4)}/${date}`,
-		tasks: list,
+		tasks: planned,
+		/** ここに並ぶテーマは、topics 件だけふつうの長さ（charsPerTopic）、残りは短く（charsShort）書く */
+		shared,
 		nextFoundation,
 		/** true なら、nextFoundation を動くスライドにもする（docs/deep.md） */
 		deepDive,
 		remainingFoundations: foundations.filter((f) => !used.has(f.id)).length,
 		digests,
 		study,
-		budget: { topics: DAILY_TOPICS, charsPerTopic: [600, 900], minutes: '12〜16' },
+		budget: { topics: planned.reduce((n, t) => n + t.topics, 0), charsPerTopic: [600, 900], charsShort: [200, 350], minutes: '12〜16' },
 		recentUrls: recentUrls(pages, date),
 	};
+}
+
+/** 題、要約、タグ、出典、出来事の目印のどれかに、その URL か言葉があるトピック。 */
+export function usedBefore(pages, words) {
+	const norm = (s) => String(s).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[#?].*$/, '').replace(/\/$/, '');
+	return pages
+		.filter((p) => p.data?.level === 'topic')
+		.filter((p) => {
+			const text = [p.data.title, p.data.summary, p.data.lookback?.id, ...(p.data.tags ?? []), ...(p.data.sources ?? []).map((s) => norm(s.url))].join('\n').toLowerCase();
+			return words.some((w) => text.includes(norm(w)));
+		})
+		.map((p) => ({ id: p.id, title: p.data.title }));
 }
 
 /** 直近30日に取り上げた URL。同じ話を二度書かないために使う。 */
@@ -95,12 +129,23 @@ function recentUrls(pages, date) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const date = process.argv[2] ?? todayJst();
+	const { values, positionals } = parseArgs({ allowPositionals: true, options: { part: { type: 'string' }, tasks: { type: 'string' }, used: { type: 'string', multiple: true } } });
+	if (values.used) {
+		const found = usedBefore(readPages(), values.used);
+		console.log(found.length ? found.map((f) => `${f.id}  ${f.title}`).join('\n') : 'まだ取り上げていません');
+		process.exit(0);
+	}
+	const date = positionals[0] ?? todayJst();
+	const [part, only] = [Number(values.part ?? 1), values.tasks?.split(',') ?? null];
+	if (!Number.isInteger(part) || part < 1 || part > 9 || part > 1 !== !!only) {
+		console.error('同じ日に足すときは、--part 2 と --tasks を組で指定してください');
+		process.exit(1);
+	}
 	if (!isDate(date)) {
 		console.error('日付は 2026-12-31 の形で指定してください');
 		process.exit(1);
 	}
-	const plan = planFor(date, { tasks: loadTasks(), foundations: loadFoundations(), pages: readPages(), ratings: await readRatings(STACKS), decks: readDecks(STACKS), model: writerModel() });
+	const plan = planFor(date, { tasks: loadTasks(), foundations: loadFoundations(), pages: readPages(), ratings: await readRatings(STACKS), decks: readDecks(STACKS), model: writerModel(), part, only });
 	console.log(JSON.stringify(plan, null, 2));
 	if (date !== todayJst()) console.error(`注意: 今日（${todayJst()}）ではない日付です`);
 }

@@ -8,7 +8,7 @@ import { deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
 import { mathml } from '../lib/math.mjs';
 import { readRatings } from '../lib/ratings.mjs';
 import { readingChars } from '../lib/reading.mjs';
-import { FULLTEXT_LICENSES, stackFields } from '../lib/schema.mjs';
+import { FULLTEXT_LICENSES, NO_EMPTY_FROM, stackFields } from '../lib/schema.mjs';
 import { STACKS, loadFoundations, loadTasks, readPages } from '../lib/stacks.mjs';
 
 const REQUIRED = {
@@ -64,11 +64,28 @@ export function check(pages, { tasks, foundations }) {
 					fail(allowed.length ? `section は ${allowed.join(' / ')} のどれかです` : 'このタスクに section はありません');
 			}
 		}
+		if (d.part && d.level !== 'task') fail('part を書けるのはテーマの index.md だけです');
 		if (d.level === 'task') {
 			const topics = pages.filter((p) => p.id.startsWith(`${page.id}/`) && p.data?.level === 'topic');
-			if (d.status === 'ok' && !topics.length) fail('status: ok ですがトピックがありません');
-			if (d.status !== 'ok' && topics.length) fail(`status: ${d.status} ですがトピックがあります`);
+			const back = topics.filter((t) => t.data.lookback).length;
+			if (d.status === 'ok' && topics.length === back) fail('status: ok ですが新しいトピックがありません。過去の出来事だけなら lookback です');
+			if (d.status === 'lookback' && (topics.length !== 1 || back !== 1)) fail('status: lookback のトピックは、lookback を書いた1件だけです');
+			if (back > 1) fail('過去の出来事は、1つのテーマに1件までです');
+			if (d.status === 'none' && (d.date >= NO_EMPTY_FROM || d.part)) fail('動きが無いときは、過去の出来事を1件取り上げて status: lookback にしてください');
+			if (['none', 'failed'].includes(d.status) && topics.length) fail(`status: ${d.status} ですがトピックがあります`);
 			if (d.status !== 'failed' && !d.checkedUntil) fail('checkedUntil が必要です');
+		}
+		if (d.lookback && d.level !== 'topic') fail('lookback を書けるのはトピックだけです');
+		if (d.level === 'topic' && d.lookback) {
+			if (d.lookback.date >= d.date.slice(0, d.lookback.date.length)) fail('lookback.date は、この日より前の日付です');
+			if ((d.impact ?? 0) < 3) fail('過去の出来事は、影響度3以上のものだけです');
+			const urls = new Set(d.sources.map((s) => s.url));
+			for (const other of pages) {
+				if (other === page || other.data?.level !== 'topic' || other.data.date > d.date) continue;
+				if (other.data.lookback?.id === d.lookback.id) fail(`同じ出来事を取り上げています: ${other.id}`);
+				const same = (other.data.sources ?? []).find((s) => urls.has(s.url));
+				if (same) fail(`同じ出典をすでに使っています: ${other.id}（${same.url}）`);
+			}
 		}
 		if (d.level === 'topic') {
 			if (!/^[a-z0-9-]{1,100}$/.test(parts[2])) fail('トピック名は英小文字・数字・ハイフンだけです');
@@ -161,9 +178,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	const latest = pages.filter((p) => p.data.level === 'day').at(-1)?.data.date;
 	if (latest) {
 		const read = pages.filter((p) => p.data.date === latest && p.data.level !== 'origin');
-		const chars = read.map((p) => ({ id: p.id, n: readingChars(p.body) }));
-		const total = chars.reduce((a, b) => a + b.n, 0);
-		console.log(`${latest} の読む量: 約${Math.round(total / 500)}分（${total}字）`);
-		for (const c of chars.filter((c) => c.id.split('/').length === 3)) console.log(`  ${c.n}字 ${c.id}`);
+		const partOf = (id) => read.find((p) => p.id === id.split('/').slice(0, 2).join('/'))?.data.part ?? 1;
+		const chars = read.map((p) => ({ id: p.id, part: partOf(p.id), n: readingChars(p.body) }));
+		for (const part of [...new Set(chars.map((c) => c.part))].sort()) {
+			const list = chars.filter((c) => c.part === part);
+			const total = list.reduce((a, b) => a + b.n, 0);
+			console.log(`${latest}${part > 1 ? ` Part ${part}` : ''} の読む量: 約${Math.round(total / 500)}分（${total}字）`);
+			for (const c of list.filter((c) => c.id.split('/').length === 3)) console.log(`  ${c.n}字 ${c.id}`);
+		}
 	}
 }

@@ -1,6 +1,7 @@
 ---
 // その日の読む量と、採点の進み具合。未採点は数を出すだけで、催促はしない。
-import { href, library, minutesFor, ratings } from '../lib/library';
+import { starsOf } from '../../lib/rating-key.mjs';
+import { href, library, minutesFor, partsOf, ratings } from '../lib/library';
 interface Props { date: string }
 const { date } = Astro.props;
 const lib = await library();
@@ -9,12 +10,15 @@ const topics = lib.topics
 	.filter((t) => t.data.date === date)
 	.map((t) => {
 		const r = saved.find((s) => s.key === t.id);
-		return { key: t.id, stars: r?.stars ?? 0, updated: r?.updatedAt ?? '' };
+		// 数えるのに要るものだけを埋め込む。
+		return { key: t.id, saved: r && { key: r.key, title: '', stars: r.stars, changedAt: r.changedAt, updatedAt: r.updatedAt, comment: '', study: r.study } };
 	});
-const done = topics.filter((t) => t.stars > 0).length;
+const more = await Promise.all((await partsOf(date)).filter((p) => p.part > 1).map(async ({ part }) => ({ part, minutes: await minutesFor(date, part) })));
+const done = topics.filter((t) => starsOf(t.saved) > 0).length;
 ---
 <p class="cs-meta cs-day-status not-content">
 	<span>読む時間 約{await minutesFor(date)}分</span>
+	{more.map((p) => <span><a class="cs-plain" href={`#part-${p.part}`}>Part {p.part}</a> 約{p.minutes}分</span>)}
 	{topics.length > 0 && (
 		<cs-progress data-topics={JSON.stringify(topics)}><a class="cs-plain" href={href('ratings')}>採点済み <b>{done} / {topics.length}</b></a></cs-progress>
 	)}

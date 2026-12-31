@@ -2,6 +2,7 @@
 // 期間中の全件を、分野・国・公開区分ごとに、件数と☆で見せる。
 // 棒の長さが件数、色の濃さが☆の数。未採点は輪郭だけにして、低い採点と混ぜない。
 import { OPENNESS, countryName, tally, topicCountries } from '../../lib/origin.mjs';
+import { AXES } from '../../lib/rating-key.mjs';
 import { library, ratings, taskOf } from '../lib/library';
 interface Props { from?: string; to?: string }
 const { from = '0000', to = '9999' } = Astro.props;
@@ -11,28 +12,46 @@ const topics = lib.topics
 	.map((t) => ({ key: t.id, data: t.data }));
 const saved = await ratings();
 type T = (typeof topics)[number];
-const all = tally(topics, saved, () => [{ id: 'all', label: '全体' }])[0];
-const charts = [
-	{ id: 'field', title: '分野', rows: tally(topics, saved, (t: T) => [{ id: t.data.task!, label: taskOf(t.data.task)?.label ?? t.data.task! }]) },
-	{ id: 'country', title: '出どころの国', note: '複数の国にまたがるトピックは、それぞれの国に数えます。', rows: tally(topics, saved, (t: T) => topicCountries(t.data.sources).map((c) => ({ id: c, label: countryName(c) }))) },
-	{ id: 'open', title: '公開の度合い', rows: tally(topics, saved, (t: T) => [{ id: t.data.openness ?? 'unknown', label: OPENNESS[t.data.openness ?? 'unknown'] }]) },
-	{ id: 'model', title: '書いたモデル', rows: tally(topics, saved, (t: T) => (t.data.model ?? ['不明']).map((m) => ({ id: m, label: m }))) },
+const fresh = topics.filter((t) => !t.data.lookback);
+const back = topics.length - fresh.length;
+type Group = (t: T) => { id: string; label: string }[];
+const kinds: { title: string; note?: string; of: Group }[] = [
+	{ title: '分野', of: (t) => [{ id: t.data.task!, label: taskOf(t.data.task)?.label ?? t.data.task! }] },
+	{ title: '出どころの国', note: '複数の国にまたがるトピックは、それぞれの国に数えます。', of: (t) => topicCountries(t.data.sources).map((c) => ({ id: c, label: countryName(c) })) },
+	{ title: '公開の度合い', of: (t) => [{ id: t.data.openness ?? 'unknown', label: OPENNESS[t.data.openness ?? 'unknown'] }] },
+	{ title: '書いたモデル', of: (t) => (t.data.model ?? ['不明']).map((m) => ({ id: m, label: m })) },
 ];
+const panels = AXES.map((axis) => ({
+	axis,
+	all: tally(topics, saved, () => [{ id: 'all', label: '全体' }], axis.id)[0],
+	charts: [
+		...kinds.map(({ of, ...k }) => ({ ...k, rows: tally(fresh, saved, of, axis.id) })),
+		// 過去の出来事は、ここでだけ数える。
+		...(back ? [{ title: '新しい話題と過去の出来事', note: undefined, rows: tally(topics, saved, (t: T) => [t.data.lookback ? { id: 'back', label: '過去の出来事' } : { id: 'new', label: '新しい話題' }], axis.id) }] : []),
+	].filter((c) => c.rows.length),
+}));
 const avg = (v: number | null) => (v === null ? '—' : v.toFixed(1));
 ---
-{all && (
+{topics.length > 0 && (
 	<section class="cs-stats not-content" aria-labelledby="cs-stats">
 		<h2 id="cs-stats">件数と☆</h2>
-		<dl class="cs-tiles">
-			<div><dt>済 / 蒐集</dt><dd>{all.rated}<small> / {all.total}件</small></dd></div>
-			<div><dt>☆の合計</dt><dd>{all.sum}</dd></div>
-			<div><dt>☆の平均（済だけ）</dt><dd>{avg(all.average)}</dd></div>
-		</dl>
+		<fieldset class="cs-switch">
+			<legend class="sr-only">☆の軸</legend>
+			{AXES.map((x, i) => <label><input type="radio" name="cs-axis" value={x.id} checked={i === 0} /><span>{x.label}</span></label>)}
+		</fieldset>
 		<p class="cs-note">次にサイトを組み立てたとき（毎朝）に、新しい採点が入ります。</p>
+		{back > 0 && <p class="cs-note">過去の出来事の{back}件は、分野から書いたモデルまでの図には入れず、最後の図で分けて示します。</p>}
 		<ul class="cs-legend" aria-label="凡例">
 			{[1, 2, 3, 4, 5].map((n) => <li><i class={`s${n}`} />☆{n}</li>)}
 			<li><i class="s0" />未採点</li>
 		</ul>
+		{panels.map(({ axis, all, charts }, i) => (
+		<div data-axis-panel={axis.id} hidden={i > 0}>
+		<dl class="cs-tiles">
+			<div><dt>{i === 0 ? '済' : `${axis.label}を付けた数`} / 蒐集</dt><dd>{all.rated}<small> / {all.total}件</small></dd></div>
+			<div><dt>{axis.label}の合計</dt><dd>{all.sum}</dd></div>
+			<div><dt>{axis.label}の平均（付けた分だけ）</dt><dd>{avg(all.average)}</dd></div>
+		</dl>
 		{charts.map((c) => {
 			const max = Math.max(...c.rows.map((r) => r.total));
 			return (
@@ -66,5 +85,16 @@ const avg = (v: number | null) => (v === null ? '—' : v.toFixed(1));
 				</figure>
 			);
 		})}
+		</div>
+		))}
 	</section>
 )}
+<script>
+	const root = document.querySelector('.cs-stats');
+	const show = () => {
+		const axis = root?.querySelector<HTMLInputElement>('.cs-switch input:checked')?.value;
+		for (const p of root?.querySelectorAll<HTMLElement>('[data-axis-panel]') ?? []) p.hidden = p.dataset.axisPanel !== axis;
+	};
+	root?.querySelector('.cs-switch')?.addEventListener('change', show);
+	show(); // 戻るボタンで開き直したとき、選んだ軸が残っていることがある
+</script>

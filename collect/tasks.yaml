@@ -1,6 +1,7 @@
 # 収集の定義。1つの task が、その日の1ページになる。
 #   schedule: daily / weekly（days は 月=1 … 日=7）
 #   lookback: 前回の記録が無いときにさかのぼる日数。記録があれば前回の続きから見る。
+#   share: 同じ名前のテーマが同じ日に集まったら、1件だけふつうの長さで書き、残りは短く書く。
 #   proposal: true は、依頼文に名前が無く、こちらから提案した項目。
 
 tasks:
@@ -43,7 +44,7 @@ tasks:
   - id: cv-news
     label: CV
     group: ニュース
-    schedule: { type: daily }
+    schedule: { type: weekly, days: [1, 3, 5, 7] }
     lookback: 14
     sections:
       - { id: paper, label: Paper }
@@ -57,7 +58,7 @@ tasks:
   - id: minecraft-news
     label: MineCraft
     group: ニュース
-    schedule: { type: daily }
+    schedule: { type: weekly, days: [2, 4, 6] }
     lookback: 14
     sections:
       - { id: release, label: 公式リリース }
@@ -85,6 +86,7 @@ tasks:
   - id: rumoca
     label: Rumoca
     group: OSS
+    share: software
     schedule: { type: weekly, days: [1, 4] }
     lookback: 5
     repos: [CogniPilot/rumoca]
@@ -92,6 +94,7 @@ tasks:
   - id: openmodelica
     label: OpenModelica
     group: OSS
+    share: software
     schedule: { type: weekly, days: [2] }
     lookback: 8
     repos: [OpenModelica/OpenModelica]
@@ -99,6 +102,7 @@ tasks:
   - id: fmi
     label: FMI・FMPy
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [2] }
     lookback: 8
@@ -107,6 +111,7 @@ tasks:
   - id: openfoam
     label: OpenFOAM
     group: CAE ソフト
+    share: software
     schedule: { type: weekly, days: [3] }
     lookback: 8
     repos: [OpenFOAM/OpenFOAM-dev]
@@ -114,6 +119,7 @@ tasks:
   - id: precice
     label: preCICE
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [3] }
     lookback: 8
@@ -122,6 +128,7 @@ tasks:
   - id: buildings
     label: Buildings・IBPSA
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [4] }
     lookback: 8
@@ -130,6 +137,7 @@ tasks:
   - id: energyplus
     label: EnergyPlus
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [5] }
     lookback: 8
@@ -138,6 +146,7 @@ tasks:
   - id: su2
     label: SU2
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [5] }
     lookback: 8
@@ -146,6 +155,7 @@ tasks:
   - id: fenicsx
     label: FEniCSx
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [6] }
     lookback: 8
@@ -154,6 +164,7 @@ tasks:
   - id: elmer
     label: Elmer FEM
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [6] }
     lookback: 8
@@ -162,6 +173,7 @@ tasks:
   - id: paraview
     label: ParaView
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [7] }
     lookback: 8
@@ -170,6 +182,7 @@ tasks:
   - id: gmsh
     label: Gmsh
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [7] }
     lookback: 8
@@ -177,11 +190,144 @@ tasks:
   - id: physicsnemo
     label: PhysicsNeMo
     group: CAE ソフト
+    share: software
     proposal: true
     schedule: { type: weekly, days: [1] }
     lookback: 8
     repos: [NVIDIA/physicsnemo]
     focus: 物理 AI とサロゲートモデルの枠組み。リリースと公開モデル。
+
+  # ---- 言語と開発の道具（週1回） ----------------------------------------
+  # どれも、本体（リリース、受理された提案）と、注目のライブラリ・リポジトリ・製品の両方を見る。
+  # トピックは1件だけ選ぶ。
+  - id: python
+    label: Python
+    group: 言語と道具
+    schedule: { type: weekly, days: [2] }
+    lookback: 14
+    sections: &lang
+      - { id: core, label: 本体 }
+      - { id: ecosystem, label: ライブラリ・製品 }
+    repos: [python/cpython, python/peps]
+    focus: CPython のリリース、受理された PEP、実行速度と並列化。数値計算、データ分析、パッケージ管理、型検査の注目ライブラリと製品。marimo は別のテーマで扱う。
+    sources:
+      - python.org、Python Insider、peps.python.org
+      - 各ライブラリの公式リリース（uv、Ruff、Polars、NumPy、JAX など）
+  - id: marimo
+    label: marimo
+    group: 言語と道具
+    schedule: { type: weekly, days: [4] }
+    lookback: 14
+    sections: *lang
+    repos: [marimo-team/marimo]
+    focus: marimo のリリース、スライド・WASM 書き出し・部品・エディタ連携の変更。marimo を使った注目のノートブック、拡張、製品。このサイトの単語分析と動くスライドに影響する変更は必ず書く。
+    sources:
+      - marimo.io の公式ブログとリリースノート
+  - id: rust
+    label: Rust
+    group: 言語と道具
+    schedule: { type: weekly, days: [5] }
+    lookback: 14
+    sections: *lang
+    repos: [rust-lang/rust, rust-lang/rfcs]
+    focus: リリース、受理された RFC、安定化した機能。数値計算、GPU、WASM、Python 連携の注目クレートと製品。
+    sources:
+      - blog.rust-lang.org、This Week in Rust
+  - id: elixir
+    label: Elixir
+    group: 言語と道具
+    schedule: { type: weekly, days: [6] }
+    lookback: 14
+    sections: *lang
+    repos: [elixir-lang/elixir, phoenixframework/phoenix, elixir-nx/nx]
+    focus: Elixir と Erlang/OTP のリリース、型システム。Phoenix、LiveView、Nx、Nerves などの注目ライブラリと製品。
+    sources:
+      - elixir-lang.org の公式ブログ、erlang.org
+  - id: js-frameworks
+    label: JS・TS フレームワーク
+    group: 言語と道具
+    schedule: { type: weekly, days: [4] }
+    lookback: 14
+    sections: *lang
+    repos: [facebook/react, vuejs/core, sveltejs/svelte, angular/angular, withastro/astro, vercel/next.js, solidjs/solid]
+    focus: 画面やサイトを組み立てる枠組み（React、Next.js、Vue、Nuxt、Svelte、Angular、Astro、Solid など）。本体は枠組みそのもの、ライブラリ・製品はその上で使うもの。Astro と Starlight の変更でこのサイトに影響するものは必ず書く。
+    sources:
+      - 各フレームワークの公式ブログとリリースノート
+  - id: js-ts
+    label: JS・TS 言語と道具
+    group: 言語と道具
+    schedule: { type: weekly, days: [3] }
+    lookback: 14
+    sections: *lang
+    repos: [microsoft/TypeScript, nodejs/node, denoland/deno, oven-sh/bun, vitejs/vite, tc39/proposals]
+    focus: フレームワーク以外。ECMAScript の提案、TypeScript、Node.js・Deno・Bun、組み立てと検査の道具、描画や計算のライブラリ、製品。
+    sources:
+      - tc39.es、TypeScript・Node.js・Deno・Bun の公式ブログ
+  - id: gleam
+    label: Gleam
+    group: 言語と道具
+    schedule: { type: weekly, days: [3] }
+    lookback: 14
+    sections: *lang
+    repos: [gleam-lang/gleam, gleam-lang/stdlib]
+    focus: コンパイラと標準ライブラリのリリース。Lustre、Wisp などの注目ライブラリと製品。
+    sources:
+      - gleam.run の公式ニュース
+  - id: zig
+    label: Zig
+    group: 言語と道具
+    schedule: { type: weekly, days: [7] }
+    lookback: 14
+    sections: *lang
+    focus: リリースと開発版の変更。本体の開発は codeberg.org/ziglang/zig で行われている。Ghostty、TigerBeetle、ZLS などの注目ライブラリと製品。
+    sources:
+      - ziglang.org の公式ニュースと devlog
+
+  # ---- 広く見る分野（週1回） --------------------------------------------
+  - id: physical-ai
+    label: Physical AI
+    group: 分野
+    schedule: { type: weekly, days: [2] }
+    lookback: 14
+    sections:
+      - { id: model, label: モデル・論文 }
+      - { id: sim, label: シミュレーション }
+      - { id: product, label: 製品・事例 }
+    repos: [huggingface/lerobot, isaac-sim/IsaacLab, google-deepmind/mujoco, Physical-Intelligence/openpi, NVIDIA/Isaac-GR00T]
+    focus: ロボットの基盤モデル（VLA、世界モデル）、模倣学習と強化学習、物理シミュレーションから実機への移し替え、設備や建物の自律制御。物理のサロゲートモデルは CAE で扱う。
+    sources:
+      - 各研究機関と開発元の公式発表、arXiv の cs.RO
+  - id: electronics
+    label: 電子工作
+    group: 分野
+    schedule: { type: weekly, days: [5] }
+    lookback: 14
+    sections:
+      - { id: board, label: ボード・モジュール }
+      - { id: parts, label: 部品・計測 }
+      - { id: build, label: 作例 }
+      - { id: software, label: ソフト・道具 }
+    repos: [espressif/arduino-esp32, raspberrypi/pico-sdk, zephyrproject-rtos/zephyr, esphome/esphome]
+    focus: 新しいマイコンボード、センサ、モジュールと、その作例。ESP32、Raspberry Pi、Arduino、M5Stack、RISC-V。基板設計（KiCad）と組み込みの環境。値段と、日本で買えるかを書く。電波を出す物は、技適の有無を公式の情報で確かめて書く。
+    sources:
+      - FabScene（fabscene.com、日本のメイカー向けニュース）、スイッチサイエンスのマガジンと新商品
+      - Raspberry Pi、Espressif、Arduino、M5Stack、Adafruit、SparkFun の公式発表
+  - id: security
+    label: セキュリティ
+    group: 分野
+    schedule: { type: weekly, days: [1] }
+    lookback: 8
+    sections:
+      - { id: vulnerability, label: 脆弱性 }
+      - { id: incident, label: 事件・事故 }
+      - { id: defense, label: 守り方 }
+    focus: >-
+      影響の大きい脆弱性、事件と事故、守り方。影響を受ける製品と版、直った版、いま取れる対策を書く。
+      開発の供給網（npm、PyPI、crates.io、GitHub Actions）、家のサーバーと IoT、建物の制御機器に関わるものを優先する。
+      攻撃の手順、実証コード、検知の避け方は書かず、それらを配るページへのリンクも載せない。
+    sources:
+      - JPCERT/CC、JVN、IPA
+      - CISA KEV、NVD、GitHub Advisory Database、各製品の公式の告知
 
 # 日次の記録から作るまとめ
 digests:

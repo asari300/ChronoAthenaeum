@@ -60,15 +60,18 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 
 .cs-rating { display: block; }
 .cs-rating:not(.compact) { margin-top: 2.5rem; padding: .75rem 1rem 1rem; background: var(--cs-panel); border: 1px solid var(--cs-rule); border-radius: .5rem; }
-.cs-stars { display: flex; flex-wrap: wrap; align-items: center; }
-.cs-label { margin-inline-end: .75rem; font-size: var(--sl-text-sm); }
+.cs-stars, .cs-five { display: flex; align-items: center; }
+.cs-axes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
+.full .cs-axes { display: grid; gap: 0; }
+.full .cs-axes .cs-status { margin: 0; min-height: 1.6em; }
+.cs-label { min-width: 3.25rem; margin-inline-end: .25rem; font-size: var(--sl-text-sm); }
 .cs-stars button { min-width: 2.4rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--cs-star-off); font-size: 1.5rem; line-height: 1; cursor: pointer; border-radius: .25rem; }
-.compact .cs-stars { margin-inline-start: -.55rem; }
+.one .cs-stars { margin-inline-start: -.55rem; }
 .compact .cs-stars button { font-size: 1.25rem; }
 .cs-stars button.on { color: var(--cs-star); }
 @media (hover: hover) {
-	.cs-stars:hover button { color: var(--cs-star); }
-	.cs-stars button:hover ~ button { color: var(--cs-star-off); }
+	.cs-five:hover button { color: var(--cs-star); }
+	.cs-five button:hover ~ button { color: var(--cs-star-off); }
 }
 .cs-rating button:focus-visible, .cs-rating textarea:focus-visible, .cs-form :focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 1px; }
 .cs-status { margin-inline-start: .5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
@@ -83,6 +86,14 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-form div { display: flex; flex-wrap: wrap; gap: .75rem; }
 .cs-form p { margin: 0; }
 
+.cs-back { display: inline-block; padding: .1rem .55rem; font-size: var(--sl-text-sm); color: var(--sl-color-white); border: 1px dashed var(--sl-color-gray-3); border-radius: 1rem; }
+.cs-back-note { margin: .25rem 0 .5rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+.cs-back-note .cs-back { margin-inline-end: .6rem; }
+
+.cs-part { margin-top: 3rem; padding-top: 1rem; border-top: 3px double var(--sl-color-text-accent); }
+.cs-part h2 { margin: 0; font-size: 1.6rem; color: var(--sl-color-white); }
+.cs-part p { margin: .25rem 0 0; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+
 .cs-biblio { margin: 0 0 1.5rem; border-block: 1px solid var(--cs-rule); }
 .cs-biblio div { display: grid; grid-template-columns: 6rem 1fr; gap: .75rem; padding: .5rem 0; }
 .cs-biblio div + div { border-top: 1px solid var(--cs-rule); }
@@ -95,6 +106,7 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-days { list-style: none; padding: 0; }
 .cs-days li { display: grid; gap: .1rem; padding: .6rem 0; border-top: 1px solid var(--cs-rule); }
 .cs-days span { font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+.cs-axis-given { margin-inline-end: 1rem; }
 .cs-given { color: var(--cs-star); letter-spacing: .05em; }
 
 .cs-math { overflow-x: auto; padding-block: .25rem; }
@@ -133,6 +145,13 @@ cs-quiz button:focus-visible { outline: 2px solid var(--sl-color-text-accent); o
 :root[data-theme='light'] { --s1: #8fb0cb; --s2: #7094b8; --s3: #557aa3; --s4: #3d608a; --s5: #27466d; }
 .cs-stats { margin-top: 2.5rem; }
 .cs-stats h2 { margin: 0; font-size: 1.45rem; color: var(--sl-color-white); }
+.cs-switch { display: inline-flex; margin: .9rem 0 .6rem; padding: 0; border: 1px solid var(--cs-star-off); border-radius: .4rem; overflow: hidden; }
+.cs-switch label { position: relative; cursor: pointer; }
+.cs-switch label + label { border-inline-start: 1px solid var(--cs-star-off); }
+.cs-switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cs-switch span { display: block; padding: .45rem 1.1rem; font-size: var(--sl-text-sm); }
+.cs-switch input:checked + span { background: var(--cs-panel); color: var(--sl-color-white); font-weight: 600; box-shadow: inset 0 -2px var(--sl-color-text-accent); }
+.cs-switch input:focus-visible + span { outline: 2px solid var(--sl-color-text-accent); outline-offset: -3px; }
 .cs-tiles { display: flex; flex-wrap: wrap; gap: .75rem 2.5rem; margin: .75rem 0 1rem; }
 .cs-tiles dt { font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
 .cs-tiles dd { margin: 0; font-size: 1.9rem; font-weight: 600; line-height: 1.3; color: var(--sl-color-white); }

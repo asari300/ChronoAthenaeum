@@ -12,6 +12,7 @@ export type Task = {
 	label: string;
 	group: string;
 	proposal?: boolean;
+	share?: string;
 	focus: string;
 	schedule: { type: 'daily' | 'weekly'; days?: number[] };
 	sections?: { id: string; label: string }[];
@@ -56,7 +57,16 @@ export type Library = Awaited<ReturnType<typeof build>>;
 /** ビルド中は1回だけ組み立てる。開発中は毎回読み直す。 */
 export const library = () => (import.meta.env.DEV ? build() : (cache ??= build()));
 
-type Rating = { key: string; title: string; stars: number; comment: string; study: boolean; updatedAt: string };
+export type Rating = {
+	key: string;
+	title: string;
+	impact?: number;
+	stars: Record<string, number>;
+	comment: string;
+	study: boolean;
+	changedAt: Record<string, string>;
+	updatedAt: string;
+};
 let saved: Promise<Rating[]> | undefined;
 export const ratings = (): Promise<Rating[]> =>
 	import.meta.env.DEV ? readRatings(STACKS) : (saved ??= readRatings(STACKS));
@@ -74,12 +84,24 @@ export const decks = (): Deck[] =>
 		.map((d) => d.data as Deck)
 		.sort((a, b) => b.created.localeCompare(a.created));
 
-/** その日を全部読むのにかかる、おおよその分数（原文のページは含めない）。 */
-export async function minutesFor(date: string) {
+/** その日のテーマを、回（Part）ごとに分ける。 */
+export async function partsOf(date: string) {
+	const list = (await library()).tasksOf(date);
+	return [...new Set(list.map((t) => t.data.part ?? 1))].sort().map((part) => ({ part, tasks: list.filter((t) => (t.data.part ?? 1) === part) }));
+}
+
+/** その回を全部読むのにかかる、おおよその分数（原文のページは含めない）。 */
+export async function minutesFor(date: string, part = 1) {
 	const lib = await library();
-	const pages = [lib.byId.get(date), ...lib.tasksOf(date).flatMap((t) => [t, ...lib.topicsOf(t.id)])];
+	const pages = [part === 1 ? lib.byId.get(date) : undefined, ...lib.tasksOf(date).filter((t) => (t.data.part ?? 1) === part).flatMap((t) => [t, ...lib.topicsOf(t.id)])];
 	return Math.max(1, Math.round(pages.reduce((n, p) => n + readingChars(p?.body ?? ''), 0) / 500));
 }
+
+/** 過去の出来事の日付。分かるところまでを出す。 */
+export const eventDate = (date: string) => {
+	const [y, m, d] = date.split('-').map(Number);
+	return `${y}年${m ? `${m}月` : ''}${d ? `${d}日` : ''}`;
+};
 
 export const shortDate = (date: string) => labelDate(date).replace(/^\d+年/, '');
 export { labelDate };

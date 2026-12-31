@@ -1,68 +1,79 @@
 // 採点の保存。まずこの端末に残し、そのあと /api/ratings へ送る。
 // 送り先は、手元では scripts/serve.mjs、Cloudflare では worker/index.ts。どちらも WanderersStacks のファイルに書く。
-export type Rating = {
-	key: string;
-	title: string;
-	impact?: number;
-	stars: number;
-	comment: string;
-	study?: boolean;
-	updatedAt: string;
-};
+// 合わせ方は端末側も送り先も同じ（lib/rating-key.mjs の mergeRating）。項目ごとに新しいほうを残す。
+import { mergeRating, normalizeRating } from '../../lib/rating-key.mjs';
+import type { Rating } from '../lib/library';
+
+export type { Rating };
 type Cached = Rating & { pending?: boolean };
+/** 変えた項目だけを渡す。 */
+export type Change = { key: string; title: string; impact?: number; stars?: Record<string, number>; comment?: string; study?: boolean };
 
 const CACHE = 'chrono:ratings';
 const API = '/api/ratings';
 
-const load = (): Record<string, Cached> => {
+function load(): Record<string, Cached> {
 	try {
-		return JSON.parse(localStorage.getItem(CACHE) ?? '{}');
+		const all: Record<string, Cached> = JSON.parse(localStorage.getItem(CACHE) ?? '{}');
+		// 前の形で残っているものは、読むときに今の形にする。
+		for (const [key, r] of Object.entries(all))
+			if (!r.changedAt) all[key] = { ...(normalizeRating(r) as Rating), ...(r.pending ? { pending: true } : {}) };
+		return all;
 	} catch {
 		return {};
 	}
-};
+}
 const store = (all: Record<string, Cached>) => localStorage.setItem(CACHE, JSON.stringify(all));
+const plain = ({ pending, ...rating }: Cached): Rating => rating;
 
-/** ページに埋め込まれた採点と、この端末の採点の、新しいほう。 */
+function put(rating: Rating, pending: boolean) {
+	const all = load();
+	const old = all[rating.key];
+	const merged = mergeRating(old && plain(old), rating) as Rating;
+	all[rating.key] = pending || old?.pending ? { ...merged, pending: true } : merged;
+	store(all);
+	return merged;
+}
+
+/** ページに埋め込まれた採点と、この端末の採点を合わせたもの。 */
 export function current(key: string, built?: Rating): Rating | undefined {
 	const cached = load()[key];
-	if (!cached) return built;
-	return built && built.updatedAt > cached.updatedAt ? built : cached;
+	return mergeRating(built, cached && plain(cached)) as Rating | undefined;
 }
 
 /** ほかの端末で付けた採点を取り込む。 */
 export async function refresh(key: string) {
 	const res = await fetch(`${API}?key=${encodeURIComponent(key)}`, { headers: { accept: 'application/json' } });
 	if (!res.ok || !res.headers.get('content-type')?.includes('json')) return;
-	const { ratings } = (await res.json()) as { ratings: Rating[] };
-	const all = load();
-	for (const r of ratings) if (!all[r.key] || all[r.key]!.updatedAt < r.updatedAt) all[r.key] = r;
-	store(all);
+	for (const r of ((await res.json()) as { ratings: Rating[] }).ratings) put(r, false);
 }
 
-export async function save(rating: Omit<Rating, 'updatedAt'>) {
-	const record: Rating = { ...rating, updatedAt: new Date().toISOString() };
-	store({ ...load(), [record.key]: { ...record, pending: true } });
-	await enqueue(record);
+export async function save({ key, title, impact, ...change }: Change) {
+	const now = new Date().toISOString();
+	const fields = [...Object.keys(change.stars ?? {}), ...Object.keys(change).filter((f) => f !== 'stars')];
+	const record = normalizeRating({ key, title, impact, ...change, changedAt: Object.fromEntries(fields.map((f) => [f, now])) });
+	put(record as Rating, true);
+	await enqueue(key);
 }
 
 /** 続けて押しても順番どおりに送る。 */
 let queue: Promise<unknown> = Promise.resolve();
-function enqueue(record: Rating) {
+function enqueue(key: string) {
 	const run = queue.then(async () => {
-		// 待っているあいだに新しい採点が入ったら、古いほうは送らない。
-		const latest = load()[record.key];
-		if (latest && latest.updatedAt > record.updatedAt) return;
-		const res = await fetch(API, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(record) });
+		const mine = load()[key];
+		if (!mine?.pending) return; // 先に送った分に含まれていた
+		const sent = plain(mine);
+		const res = await fetch(API, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sent) });
 		if (!res.ok || !res.headers.get('content-type')?.includes('json')) {
 			const body = (await res.json().catch(() => ({}))) as { error?: string };
 			throw new Error(body.error ?? 'ログインが切れた可能性があります。ページを開き直してください');
 		}
+		const { rating } = (await res.json()) as { rating: Rating };
 		const all = load();
-		if (all[record.key]?.updatedAt === record.updatedAt) {
-			delete all[record.key]!.pending;
-			store(all);
-		}
+		// 送っているあいだに変えていなければ、送り終えたことにする。
+		if (all[key]?.updatedAt === sent.updatedAt) delete all[key]!.pending;
+		store(all);
+		put(rating, false);
 	});
 	queue = run.catch(() => {});
 	return run;
@@ -70,5 +81,5 @@ function enqueue(record: Rating) {
 
 /** 送れていない採点をまとめて送る。 */
 export async function flush() {
-	for (const { pending, ...record } of Object.values(load())) if (pending) await enqueue(record);
+	for (const { key, pending } of Object.values(load())) if (pending) await enqueue(key);
 }

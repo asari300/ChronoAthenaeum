@@ -10,7 +10,7 @@ export default defineConfig({
 	markdown: { processor: satteri({ features: { math: true }, mdastPlugins: [mathPlugin] }) },
 	integrations: [
 		starlight({
-			title: '時流蒐集院',
+			title: '黄昏蒐集館',
 			description: '技術とニュースを毎朝集め、読み、採点するための書庫',
 			locales: { root: { label: '日本語', lang: 'ja' } },
 			plugins: [starlightThemeNord()],

@@ -1,9 +1,10 @@
-import { current, flush, refresh, save, type Rating } from './rating-store';
+import { starsOf } from '../../lib/rating-key.mjs';
+import { current, flush, refresh, save, type Change, type Rating } from './rating-store';
+
+const parse = (json?: string): Rating | undefined => (json ? JSON.parse(json) : undefined);
 
 class CsRating extends HTMLElement {
-	private stars = 0;
-	private comment = '';
-	private study = false;
+	private rating?: Rating;
 	private timer?: number;
 
 	connectedCallback() {
@@ -11,68 +12,65 @@ class CsRating extends HTMLElement {
 		if (!key) return;
 		this.read();
 		// 1つのトピックを開いているときだけ、最新を取りに行く（一覧では件数分の通信になるため）。
-		if (!this.classList.contains('compact')) refresh(key).then(() => this.read(), () => {});
+		if (this.dataset.live !== undefined) refresh(key).then(() => dispatchEvent(new CustomEvent('chrono:rated', { detail: key })), () => {});
 		addEventListener('chrono:rated', (e) => {
 			if ((e as CustomEvent).detail === key) this.read();
 		});
 
-		const submit = async () => {
-			this.show();
+		const submit = async (change: Partial<Change>) => {
 			this.status('保存中…');
-			const sent = save({ key, title, impact: Number(impact) || undefined, stars: this.stars, comment: this.comment, study: this.study });
+			const sent = save({ key, title, impact: Number(impact) || undefined, ...change });
 			dispatchEvent(new CustomEvent('chrono:rated', { detail: key }));
 			try {
 				await sent;
 				this.status('保存しました');
+				dispatchEvent(new CustomEvent('chrono:rated', { detail: key })); // ほかの端末の分も届いている
 			} catch (error) {
 				this.status(`この端末に残しました。次に開いたとき送り直します（${(error as Error).message}）`, true);
 			}
 		};
 
-		for (const button of this.querySelectorAll<HTMLButtonElement>('.cs-stars button')) {
-			button.addEventListener('click', () => {
-				const value = Number(button.value);
-				this.stars = value === this.stars ? 0 : value; // 同じ☆をもう一度押すと取り消す
-				submit();
-			});
+		for (const group of this.querySelectorAll<HTMLElement>('.cs-stars')) {
+			const axis = group.dataset.axis!;
+			for (const button of group.querySelectorAll('button')) {
+				button.addEventListener('click', () => {
+					const value = Number(button.value);
+					submit({ stars: { [axis]: value === starsOf(this.rating, axis) ? 0 : value } }); // 同じ☆をもう一度押すと取り消す
+				});
+			}
 		}
-		this.querySelector('.cs-study')?.addEventListener('click', () => {
-			this.study = !this.study;
-			submit();
-		});
+		this.querySelector('.cs-study')?.addEventListener('click', () => submit({ study: !this.rating?.study }));
 		this.querySelector('form')?.addEventListener('submit', (e) => {
 			e.preventDefault();
-			this.comment = this.querySelector('textarea')!.value.trim();
-			submit();
+			const area = this.querySelector('textarea')!;
+			area.defaultValue = area.value = area.value.trim();
+			submit({ comment: area.value });
 		});
 	}
 
 	private read() {
-		const { key, stars, comment, updated, study, title = '' } = this.dataset;
-		const built: Rating | undefined = updated
-			? { key: key!, title, stars: Number(stars), comment: comment ?? '', study: study === '1', updatedAt: updated }
-			: undefined;
-		const saved = current(key!, built);
-		this.stars = saved?.stars ?? 0;
-		this.comment = saved?.comment ?? '';
-		this.study = saved?.study ?? false;
+		this.rating = current(this.dataset.key!, parse(this.dataset.saved));
 		const area = this.querySelector('textarea');
 		// 書きかけの文は上書きしない。
-		if (area && area.value === area.defaultValue) area.value = area.defaultValue = this.comment;
+		if (area && area.value === area.defaultValue) area.value = area.defaultValue = this.rating?.comment ?? '';
 		this.show();
 	}
 
 	private show() {
-		for (const button of this.querySelectorAll<HTMLButtonElement>('.cs-stars button')) {
-			const n = Number(button.value);
-			button.classList.toggle('on', n <= this.stars);
-			button.setAttribute('aria-pressed', String(n === this.stars));
+		for (const group of this.querySelectorAll<HTMLElement>('.cs-stars')) {
+			const stars = starsOf(this.rating, group.dataset.axis);
+			for (const button of group.querySelectorAll('button')) {
+				const n = Number(button.value);
+				button.classList.toggle('on', n <= stars);
+				button.setAttribute('aria-pressed', String(n === stars));
+			}
 		}
 		const study = this.querySelector('.cs-study');
 		if (!study) return;
-		study.setAttribute('aria-pressed', String(this.study));
-		study.textContent = this.study ? '学習カードを依頼中（取り消す）' : '学習カードにする';
-		this.querySelector<HTMLElement>('.cs-study-note')!.hidden = !this.study;
+		const on = this.rating?.study ?? false;
+		study.setAttribute('aria-pressed', String(on));
+		study.textContent = on ? '学習カードを依頼中（取り消す）' : '学習カードにする';
+		this.querySelector<HTMLElement>('.cs-study-note')!.hidden = !on;
 	}
 
 	private status(text: string, keep = false) {
@@ -83,15 +81,12 @@ class CsRating extends HTMLElement {
 	}
 }
 
-/** 「採点 3 / 8」の表示。採点すると、その場で数が変わる。 */
+/** 「採点済み 3 / 8」の表示。採点すると、その場で数が変わる。数えるのは関心度だけ。 */
 class CsProgress extends HTMLElement {
 	connectedCallback() {
-		const topics: { key: string; stars: number; updated: string }[] = JSON.parse(this.dataset.topics ?? '[]');
+		const topics: { key: string; saved?: Rating }[] = JSON.parse(this.dataset.topics ?? '[]');
 		const show = () => {
-			const done = topics.filter((t) => {
-				const built = t.updated ? ({ key: t.key, title: '', comment: '', stars: t.stars, updatedAt: t.updated } as Rating) : undefined;
-				return (current(t.key, built)?.stars ?? 0) > 0;
-			}).length;
+			const done = topics.filter((t) => starsOf(current(t.key, t.saved)) > 0).length;
 			this.querySelector('b')!.textContent = `${done} / ${topics.length}`;
 		};
 		show();

@@ -1,6 +1,6 @@
 // 左の目次を、いま見ているページの周りだけにする。全ページを並べると日ごとに重くなるため。
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
-import { href, library, shortDate, taskOf, tasks, type Doc } from './lib/library';
+import { href, library, partsOf, shortDate, taskOf, tasks, type Doc } from './lib/library';
 
 type Entry = StarlightRouteData['sidebar'][number];
 
@@ -26,16 +26,18 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 	const some = (...entry: Entry[]) => entry.filter((e) => e.type !== 'group' || e.entries.length > 0);
 
 	const date = route.entry.data.date ?? lib.days[0]?.data.date;
+	const taskEntry = (task: Doc) => {
+		const topics = lib.topicsOf(task.id);
+		const label = taskOf(task.data.task)?.label ?? task.data.title;
+		if (!topics.length) return link(label, href(task.id));
+		const open = here.startsWith(href(task.id));
+		return group(label, [link('まとめ', href(task.id)), ...topics.map((t) => link(t.data.title, href(t.id)))], !open);
+	};
+	const parts = date ? await partsOf(date) : [];
 	const dayEntries: Entry[] = date
 		? [
 				link('この日のまとめ', href(date)),
-				...lib.tasksOf(date).map((task) => {
-					const topics = lib.topicsOf(task.id);
-					const label = taskOf(task.data.task)?.label ?? task.data.title;
-					if (!topics.length) return link(label, href(task.id));
-					const open = here.startsWith(href(task.id));
-					return group(label, [link('まとめ', href(task.id)), ...topics.map((t) => link(t.data.title, href(t.id)))], !open);
-				}),
+				...parts.flatMap(({ part, tasks }) => (part === 1 ? tasks.map(taskEntry) : [group(`Part ${part}`, tasks.map(taskEntry), !tasks.some((t) => here.startsWith(href(t.id))))])),
 			]
 		: [];
 
