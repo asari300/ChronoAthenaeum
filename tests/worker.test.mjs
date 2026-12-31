@@ -16,17 +16,29 @@ const sign = (claims = {}, { aud = 'aud', iss = env.TEAM_DOMAIN, exp = '5m', key
 const withToken = (token) => new Request('https://x.example/', { headers: token ? { 'cf-access-jwt-assertion': token } : {} });
 
 test('本人だけを通す', async () => {
-	assert.equal(await isOwner(withToken(await sign()), env, jwks), true);
-	assert.equal(await isOwner(withToken(), env, jwks), false);
-	assert.equal(await isOwner(withToken('x.y.z'), env, jwks), false);
-	assert.equal(await isOwner(withToken(await sign({ email: 'other@example.com' })), env, jwks), false);
-	assert.equal(await isOwner(withToken(await sign({}, { aud: 'other' })), env, jwks), false);
-	assert.equal(await isOwner(withToken(await sign({}, { iss: 'https://evil.example' })), env, jwks), false);
-	assert.equal(await isOwner(withToken(await sign({}, { exp: Math.floor(Date.now() / 1000) - 600 })), env, jwks), false);
+	assert.equal(await isOwner(withToken(await sign()), env, undefined, jwks), true);
+	assert.equal(await isOwner(withToken(), env, undefined, jwks), false);
+	assert.equal(await isOwner(withToken('x.y.z'), env, undefined, jwks), false);
+	assert.equal(await isOwner(withToken(await sign({ email: 'other@example.com' })), env, undefined, jwks), false);
+	assert.equal(await isOwner(withToken(await sign({}, { aud: 'other' })), env, undefined, jwks), false);
+	assert.equal(await isOwner(withToken(await sign({}, { iss: 'https://evil.example' })), env, undefined, jwks), false);
+	assert.equal(await isOwner(withToken(await sign({}, { exp: Math.floor(Date.now() / 1000) - 600 })), env, undefined, jwks), false);
 	const other = await generateKeyPair('RS256');
-	assert.equal(await isOwner(withToken(await sign({}, { key: other.privateKey })), env, jwks), false);
+	assert.equal(await isOwner(withToken(await sign({}, { key: other.privateKey })), env, undefined, jwks), false);
 	for (const missing of ['TEAM_DOMAIN', 'POLICY_AUD', 'ALLOWED_EMAIL'])
-		assert.equal(await isOwner(withToken(await sign()), { ...env, [missing]: undefined }, jwks), false);
+		assert.equal(await isOwner(withToken(await sign()), { ...env, [missing]: undefined }, undefined, jwks), false);
+});
+
+test('Worker に付けた Access の本人情報で通す', async () => {
+	const only = { ALLOWED_EMAIL: 'me@example.com', ASSETS: env.ASSETS };
+	const as = (email) => ({ access: { aud: 'x', getIdentity: async () => (email ? { email } : undefined) } });
+	assert.equal(await isOwner(withToken(), only, as('Me@example.com')), true);
+	assert.equal(await isOwner(withToken(), only, as('other@example.com')), false);
+	assert.equal(await isOwner(withToken(), only, as(undefined)), false);
+	assert.equal(await isOwner(withToken(), only, {}), false);
+	assert.equal(await isOwner(withToken(), { ASSETS: env.ASSETS }, as('me@example.com')), false);
+	assert.equal(await isOwner(withToken(), only, { access: { getIdentity: async () => { throw new Error('x'); } } }), false);
+	assert.equal((await worker.fetch(withToken(), only, as('me@example.com'))).status, 200);
 });
 
 test('設定前やログイン前は、どのページも中身を返さない', async () => {

@@ -6,18 +6,24 @@ import { newer, normalizeRating, parseRating, ratingFile, ratingPath } from '../
 
 export interface Env {
 	ASSETS: { fetch: typeof fetch };
-	/** https://<チーム名>.cloudflareaccess.com */
+	/** https://<チーム名>.cloudflareaccess.com。下の Context.access が使えないときだけ要る */
 	TEAM_DOMAIN?: string;
-	/** Access アプリケーションの AUD タグ */
+	/** Access アプリケーションの AUD タグ。TEAM_DOMAIN と組で使う */
 	POLICY_AUD?: string;
 	/** 見てよい人のメールアドレス */
 	ALLOWED_EMAIL?: string;
 	/** WanderersStacks だけに Contents の読み書きを許した fine-grained token */
 	GITHUB_TOKEN?: string;
-	/** 所有者/WanderersStacks */
+	/** 所有者/WanderersStacks。無ければ DEFAULT_REPO */
 	STACKS_REPO?: string;
 }
 
+/** Worker に付けた Access を通った要求にだけ、Cloudflare が access を入れる。要求の側からは作れない。 */
+interface Context {
+	access?: { aud?: string; getIdentity(): Promise<{ email?: string } | undefined> };
+}
+
+const DEFAULT_REPO = 'asari300/WanderersStacks';
 const SECURITY = {
 	'cache-control': 'private, no-cache',
 	'x-robots-tag': 'noindex, nofollow',
@@ -30,8 +36,16 @@ const json = (status: number, body: unknown) =>
 
 let keys: { domain: string; get: JWTVerifyGetKey } | undefined;
 
-export async function isOwner(request: Request, env: Env, getKey?: JWTVerifyGetKey): Promise<boolean> {
+export async function isOwner(request: Request, env: Env, ctx?: Context, getKey?: JWTVerifyGetKey): Promise<boolean> {
 	const { TEAM_DOMAIN, POLICY_AUD, ALLOWED_EMAIL } = env;
+	const allowed = (email: unknown) => !!ALLOWED_EMAIL && typeof email === 'string' && email.toLowerCase() === ALLOWED_EMAIL.trim().toLowerCase();
+	if (ctx?.access) {
+		try {
+			if (allowed((await ctx.access.getIdentity())?.email)) return true;
+		} catch {
+			// 本人の情報を取れなかった。下の署名で確かめる
+		}
+	}
 	const token = request.headers.get('cf-access-jwt-assertion');
 	if (!TEAM_DOMAIN || !POLICY_AUD || !ALLOWED_EMAIL || !token) return false;
 	try {
@@ -41,7 +55,7 @@ export async function isOwner(request: Request, env: Env, getKey?: JWTVerifyGetK
 			getKey = keys.get;
 		}
 		const { payload } = await jwtVerify(token, getKey, { issuer: TEAM_DOMAIN, audience: POLICY_AUD });
-		return typeof payload.email === 'string' && payload.email.toLowerCase() === ALLOWED_EMAIL.toLowerCase();
+		return allowed(payload.email);
 	} catch {
 		return false;
 	}
@@ -83,9 +97,10 @@ async function writeOne(github: GitHub, input: unknown) {
 }
 
 export async function handleRatings(request: Request, env: Env): Promise<Response> {
-	if (!env.GITHUB_TOKEN || !env.STACKS_REPO) return json(503, { error: '採点の保存先がまだ設定されていません' });
+	const repo = env.STACKS_REPO || DEFAULT_REPO;
+	if (!env.GITHUB_TOKEN) return json(503, { error: '採点の保存先がまだ設定されていません' });
 	const github: GitHub = (path, init) =>
-		fetch(`https://api.github.com/repos/${env.STACKS_REPO}${path}`, {
+		fetch(`https://api.github.com/repos/${repo}${path}`, {
 			...init,
 			headers: {
 				accept: 'application/vnd.github+json',
@@ -114,8 +129,8 @@ export async function handleRatings(request: Request, env: Env): Promise<Respons
 }
 
 export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
-		if (!(await isOwner(request, env)))
+	async fetch(request: Request, env: Env, ctx?: Context): Promise<Response> {
+		if (!(await isOwner(request, env, ctx)))
 			return new Response('このサイトは所有者だけが見られます。', {
 				status: 403,
 				headers: { ...SECURITY, 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' },

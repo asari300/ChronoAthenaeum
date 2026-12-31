@@ -1,5 +1,5 @@
 {
-	// 値（チーム名、AUD、メールアドレス、トークン）はここに書かない。すべて Worker の Secret に入れる。
+	// 値（メールアドレス、トークン）はここに書かない。すべて Worker の Secret に入れる。
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "chrono-athenaeum",
 	"main": "worker/index.ts",
