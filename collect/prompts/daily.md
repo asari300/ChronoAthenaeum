@@ -34,7 +34,7 @@
 9. `deepDive` が true（土曜と日曜）なら、その日の `foundations` を動くスライドにもする。作り方は `docs/deep.md`。
    - 入れてよいのは、そこに書かれた apt の4つと、`lab/requirements.txt` の2つだけ。
    - 5時20分までに準備か書き出しが終わらなければ、スライドは作らない。`deep/` に途中のものを残さず、終わりの報告に書く。
-10. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は、技術の分で12〜16分、語学は10分、趣味は4分までに収める。
+10. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は、技術の分で12〜16分、語学は12分、趣味は4分までに収める。
 11. WanderersStacks で `git add days digests cards deep` のあとにコミットし、`main` に送る。文は `蒐集: YYYY-MM-DD`。
    - 送る前に `git pull --rebase origin main` を実行する。夜の間に採点が入ることがある。
    - 途中のブランチや pull request は作らない。強制的な上書き（force push）はしない。
