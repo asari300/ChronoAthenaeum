@@ -6,9 +6,9 @@ import { newer, normalizeRating, parseRating, ratingFile, ratingPath } from '../
 
 export interface Env {
 	ASSETS: { fetch: typeof fetch };
-	/** https://<チーム名>.cloudflareaccess.com。下の Context.access が使えないときだけ要る */
+	/** https://<チーム名>.cloudflareaccess.com */
 	TEAM_DOMAIN?: string;
-	/** Access アプリケーションの AUD タグ。TEAM_DOMAIN と組で使う */
+	/** Access アプリケーションの AUD タグ */
 	POLICY_AUD?: string;
 	/** 見てよい人のメールアドレス */
 	ALLOWED_EMAIL?: string;
@@ -16,11 +16,6 @@ export interface Env {
 	GITHUB_TOKEN?: string;
 	/** 所有者/WanderersStacks。無ければ DEFAULT_REPO */
 	STACKS_REPO?: string;
-}
-
-/** Worker に付けた Access を通った要求にだけ、Cloudflare が access を入れる。要求の側からは作れない。 */
-interface Context {
-	access?: { aud?: string; getIdentity(): Promise<{ email?: string } | undefined> };
 }
 
 const DEFAULT_REPO = 'asari300/WanderersStacks';
@@ -36,29 +31,42 @@ const json = (status: number, body: unknown) =>
 
 let keys: { domain: string; get: JWTVerifyGetKey } | undefined;
 
-export async function isOwner(request: Request, env: Env, ctx?: Context, getKey?: JWTVerifyGetKey): Promise<boolean> {
-	const { TEAM_DOMAIN, POLICY_AUD, ALLOWED_EMAIL } = env;
-	const allowed = (email: unknown) => !!ALLOWED_EMAIL && typeof email === 'string' && email.toLowerCase() === ALLOWED_EMAIL.trim().toLowerCase();
-	if (ctx?.access) {
-		try {
-			if (allowed((await ctx.access.getIdentity())?.email)) return true;
-		} catch {
-			// 本人の情報を取れなかった。下の署名で確かめる
-		}
-	}
+/** 「チーム名」「チーム名.cloudflareaccess.com」「https:// から始まる形」のどれで入れても同じに扱う。 */
+function teamDomain(value: string): string | undefined {
+	const host = value.trim().replace(/^https:\/\//i, '').replace(/\/+$/, '').toLowerCase();
+	const full = host.includes('.') ? host : `${host}.cloudflareaccess.com`;
+	return /^[a-z0-9-]+\.cloudflareaccess\.com$/.test(full) ? `https://${full}` : undefined;
+}
+
+/**
+ * 本人なら undefined、そうでなければ開けない理由を返す。
+ * 静的ファイル（assets）を持つ Worker には ctx.access が渡らないので、Access が付ける署名を自分で確かめる。
+ * https://developers.cloudflare.com/workers/configuration/cloudflare-access/
+ * 理由には設定の名前だけを書き、値は書かない。メールアドレスの違いは、署名が正しいときだけ伝える。
+ */
+export async function refusal(request: Request, env: Env, getKey?: JWTVerifyGetKey): Promise<string | undefined> {
 	const token = request.headers.get('cf-access-jwt-assertion');
-	if (!TEAM_DOMAIN || !POLICY_AUD || !ALLOWED_EMAIL || !token) return false;
+	if (!token) return 'Cloudflare Access のログインを通っていません。';
+	const missing = (['TEAM_DOMAIN', 'POLICY_AUD', 'ALLOWED_EMAIL'] as const).filter((name) => !env[name]?.trim());
+	if (missing.length) return `Worker の Secret が足りません: ${missing.join('、')}`;
+	const issuer = teamDomain(env.TEAM_DOMAIN!);
+	if (!issuer) return 'TEAM_DOMAIN の形が正しくありません。';
+	let email: unknown;
 	try {
 		if (!getKey) {
-			if (keys?.domain !== TEAM_DOMAIN)
-				keys = { domain: TEAM_DOMAIN, get: createRemoteJWKSet(new URL(`${TEAM_DOMAIN}/cdn-cgi/access/certs`)) };
+			if (keys?.domain !== issuer) keys = { domain: issuer, get: createRemoteJWKSet(new URL(`${issuer}/cdn-cgi/access/certs`)) };
 			getKey = keys.get;
 		}
-		const { payload } = await jwtVerify(token, getKey, { issuer: TEAM_DOMAIN, audience: POLICY_AUD });
-		return allowed(payload.email);
-	} catch {
-		return false;
+		({ email } = (await jwtVerify(token, getKey, { issuer, audience: env.POLICY_AUD!.trim() })).payload);
+	} catch (error) {
+		const { code, claim } = error as { code?: string; claim?: string };
+		if (code === 'ERR_JWT_EXPIRED') return 'ログインの期限が切れています。開き直してください。';
+		if (claim === 'aud') return 'ログインの署名を確かめられません。POLICY_AUD が Access のアプリケーションと合っていません。';
+		return 'ログインの署名を確かめられません。TEAM_DOMAIN を確かめてください。';
 	}
+	if (typeof email !== 'string' || email.toLowerCase() !== env.ALLOWED_EMAIL!.trim().toLowerCase())
+		return 'ログインしたメールアドレスが ALLOWED_EMAIL と違います。';
+	return undefined;
 }
 
 type GitHub = (path: string, init?: RequestInit) => Promise<Response>;
@@ -129,9 +137,10 @@ export async function handleRatings(request: Request, env: Env): Promise<Respons
 }
 
 export default {
-	async fetch(request: Request, env: Env, ctx?: Context): Promise<Response> {
-		if (!(await isOwner(request, env, ctx)))
-			return new Response('このサイトは所有者だけが見られます。', {
+	async fetch(request: Request, env: Env): Promise<Response> {
+		const reason = await refusal(request, env);
+		if (reason)
+			return new Response(`このサイトは所有者だけが見られます。\n${reason}\n`, {
 				status: 403,
 				headers: { ...SECURITY, 'cache-control': 'no-store', 'content-type': 'text/plain; charset=utf-8' },
 			});

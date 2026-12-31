@@ -6,7 +6,7 @@ GitHub Pages は使いません。非公開で配れるのは GitHub Enterprise 
 
 ## 漏れない仕組み
 
-- すべての要求が、先に `worker/index.ts` を通ります。Cloudflare Access を通っていないか、メールアドレスが `ALLOWED_EMAIL` と違えば 403 を返します。設定が終わるまでは、だれにも何も見えません。
+- すべての要求が、先に `worker/index.ts` を通ります。Cloudflare Access の署名、宛先、メールアドレスのどれかが合わなければ 403 を返します。設定が終わるまでは、だれにも何も見えません。
 - `workers.dev` でも独自ドメインでも同じ検査をします。プレビュー用の URL は作りません。
 - 組み立ては、非公開の WanderersStacks の Actions から、自分のランナーで行います。
 
@@ -15,14 +15,16 @@ GitHub Pages は使いません。非公開で配れるのは GitHub Enterprise 
 1. **Cloudflare:** アカウントを作り、Zero Trust を無料プランで有効にします。支払い情報を求められることがあります。
 2. **空の Worker:** Workers & Pages で `chrono-athenaeum` という名前の Worker を作ります。中身は初期の見本のままにします。
 3. **ログイン:** その Worker の Access タブで「Protect this Worker behind Access」を選び、範囲を **All traffic** にします。ポリシーは「Cloudflare アカウント」（このアカウントのメンバーだけ）か、自分のメールアドレスだけの許可にします。
-4. **Worker の Secret:** Worker の Settings で、次の2つを入れます。種類は必ず **Secret** にします。Text で入れると、次の配信で消えます。
+4. **Worker の Secret:** Worker の Settings で、次の4つを入れます。種類は必ず **Secret** にします。Text で入れると、次の配信で消えます。
 
    | 名前 | 値 |
    | --- | --- |
    | `ALLOWED_EMAIL` | 3 のログインに使う自分のメールアドレス。「Cloudflare アカウント」のポリシーなら、Cloudflare に登録したもの |
+   | `TEAM_DOMAIN` | `https://<チーム名>.cloudflareaccess.com`。Zero Trust の Settings にあるチーム名 |
+   | `POLICY_AUD` | Zero Trust の Access controls → Applications でこの Worker の Edit を開き、Additional settings にある Application Audience (AUD) Tag |
    | `GITHUB_TOKEN` | GitHub の fine-grained token。対象は WanderersStacks だけ、権限は Contents の Read and write だけ |
 
-   `TEAM_DOMAIN`、`POLICY_AUD`、`STACKS_REPO` は要りません。入れてあっても、そのままで動きます。
+   Access の設定を作り直すと `POLICY_AUD` も変わります。そのときは入れ直してください。
 
 5. **配信用のトークン:** Cloudflare で「Edit Cloudflare Workers」のひな型から API トークンを作ります。WanderersStacks の Settings → Secrets and variables → Actions に、`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を Secret として入れます。
 6. **ランナー:** 下の「自分のランナー」を済ませます。
@@ -57,6 +59,18 @@ npm run update-site && npm run deploy
 
 - ログインしていないブラウザで開くと、Access のログイン画面になる。
 - ログインすると今日のページが出る。☆を押すと、WanderersStacks に `採点を保存` のコミットが増える。
+
+### ログインしても開けないとき
+
+「このサイトは所有者だけが見られます。」の下に理由が出ます。
+
+| 理由 | 直すところ |
+| --- | --- |
+| Worker の Secret が足りません | 出た名前の Secret を足す |
+| POLICY_AUD が合っていません | AUD タグを写し直す |
+| TEAM_DOMAIN を確かめてください | チーム名を確かめる |
+| メールアドレスが ALLOWED_EMAIL と違います | ログインに使ったアドレスに直す |
+| Cloudflare Access のログインを通っていません | 3 の Access が有効か、範囲が All traffic かを見る |
 
 ## 費用と上限
 
