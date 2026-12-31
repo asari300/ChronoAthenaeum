@@ -439,7 +439,7 @@ test('語学: 週の割り当てと、文法の順番', () => {
 	assert.deepEqual(others.map((l) => l.length), [1, 1, 2, 1, 1, 1, 1]); // 2言語は水曜だけ
 	assert.equal(new Set(others.flat()).size, 8);
 	assert.ok(others.every((l) => !(l.includes('lang-el') && l.includes('lang-grc'))));
-	assert.deepEqual(week.map((p) => p.hobbies.length), [2, 2, 1, 2, 2, 2, 2]);
+	assert.deepEqual(week.map((p) => p.hobbies.length), [2, 2, 2, 2, 2, 2, 2]);
 	// 技術のニュースには混ざらず、過去の日と Part 2 では出ない
 	assert.ok(week.every((p) => p.tasks.every((t) => !trackOf(t.id))));
 	const past = planFor('2026-12-28', { tasks, foundations, pages: [], now: new Date('2026-12-31T04:00:00Z') });
