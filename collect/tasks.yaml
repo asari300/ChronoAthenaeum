@@ -409,7 +409,7 @@ tasks:
     language: { code: ja, script: Japanese, variety: "標準語（東京）", ipa: "狭い表記 […]。高低アクセントは note に型で書く。", words: 6, sentences: 3 }
 
   # ---- 趣味 ------------------------------------------------------------
-  # SCP は毎日、ほかは週1回。2言語の水曜は SCP だけにする。1つの話で1つの記事。
+  # SCP は毎日、ほかは週1回。曜日ごとに1分野。水曜は2言語とケルト神話が重なるので、ケルト神話は短めにする。1つの話で1つの記事。
   - id: hobby-scp
     label: SCP
     group: 趣味
@@ -434,6 +434,14 @@ tasks:
     chars: [700, 1000]
     focus: 階層（Level）、存在（Entity）、現象を1つずつ。成り立ちや、元の写真をめぐる調べものも扱う。
     sources: [Backrooms Wiki（backrooms-wiki.wikidot.com）、Backrooms の Fandom、成り立ちを扱う記事]
+  - id: hobby-celtic-myth
+    label: ケルト神話
+    group: 趣味
+    schedule: { type: weekly, days: [3] }
+    nature: [myth]
+    chars: [600, 900]
+    focus: アイルランドとウェールズの話から、1つの出来事を1つずつ。例えば、セタンタがクー・フリンの名を得る話で1記事。
+    sources: [CELT（コーク大学のアイルランド語文献の集成）、レンスターの書や赤牛の書の話の翻訳、マビノギオンの本文、研究書と論文]
   - id: hobby-greek-myth
     label: ギリシャ神話
     group: 趣味
