@@ -49,7 +49,9 @@ class CsQuiz extends HTMLElement {
 	private start(list: HTMLElement[]) {
 		this.missed.clear();
 		this.total = list.length;
-		this.queue = shuffle([...list]);
+		// 基礎の問題は、書かれた順に先に出す。そのあとの問題は、毎回並びを変える。
+		const basic = (q: HTMLElement) => q.dataset.level === 'basic';
+		this.queue = [...list.filter(basic), ...shuffle(list.filter((q) => !basic(q)))];
 		this.querySelector<HTMLElement>('.cs-done')!.hidden = true;
 		this.show();
 	}

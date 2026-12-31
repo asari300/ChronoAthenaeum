@@ -4,6 +4,7 @@
 //   axes  トピックの題の下。全部の軸
 //   full  トピックの末尾。全部の軸とコメント
 import { AXES } from '../../lib/rating-key.mjs';
+import { basicCount } from '../../lib/cards.mjs';
 import { decks, href, ratings } from '../lib/library';
 interface Props { key_: string; title: string; impact?: number; mode?: 'one' | 'axes' | 'full' }
 const { key_, title, impact, mode = 'one' } = Astro.props;
@@ -12,7 +13,7 @@ const saved = (await ratings()).find((r) => r.key === key_);
 const { comment, ...rest } = saved ?? {};
 const embedded = saved && (mode === 'full' ? saved : { ...rest, comment: '', changedAt: { ...saved.changedAt, comment: undefined } });
 const axes = mode === 'one' ? AXES.slice(0, 1) : AXES;
-const hasDeck = mode === 'full' && decks().some((d) => d.key === key_);
+const deck = mode === 'full' ? decks().find((d) => d.key === key_) : undefined;
 ---
 <cs-rating
 	class:list={['cs-rating', mode, { compact: mode !== 'full' }]}
@@ -41,13 +42,13 @@ const hasDeck = mode === 'full' && decks().some((d) => d.key === key_);
 			<textarea id="cs-comment" name="comment" rows="2" maxlength="4000" placeholder="気づいたこと、あとで試すこと"></textarea>
 			<div class="cs-actions">
 				<button type="submit">コメントを保存</button>
-				{hasDeck ? (
+				{deck ? (
 					<a href={href(`study/${key_}`)}>学習カードを開く</a>
 				) : (
 					<button type="button" class="cs-study" aria-pressed="false">学習カードにする</button>
 				)}
 			</div>
-			<p class="cs-study-note" hidden>次の朝の回でカードができます。</p>
+			<p class="cs-study-note" data-basics={deck ? basicCount(deck) : undefined} hidden></p>
 		</form>
 	)}
 </cs-rating>

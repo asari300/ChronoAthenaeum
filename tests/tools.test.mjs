@@ -116,6 +116,11 @@ test('計画: 学習の印が付き、カードがまだ無いものだけを出
 	const at = (decks) => planFor('2027-01-01', { tasks, foundations, pages: [], ratings, decks }).study.map((s) => s.key);
 	assert.deepEqual(at([]), [KEY]);
 	assert.deepEqual(at([{ data: { key: KEY } }]), []);
+	// 未知度が高いほど基礎の問題が増える。あとで上げたら、足りない分だけ足す
+	const plan = (unfamiliar, decks = [], study = true) => planFor('2027-01-01', { tasks, foundations, pages: [], decks, ratings: [{ key: KEY, title: '例', comment: '', study, stars: { unfamiliar } }] }).study.map((s) => [s.action, s.basics]);
+	assert.deepEqual([0, 1, 2, 3, 4, 5].map((n) => plan(n)[0][1]), [0, 0, 0, 4, 7, 10]);
+	const made = (n) => [{ data: { key: KEY, cards: [...Array(n).fill({ level: 'basic' }), {}] } }];
+	assert.deepEqual([plan(5, made(4)), plan(4, made(7)), plan(3, made(7)), plan(5, made(0), false), plan(5, [], false)], [[['add-basics', 6]], [], [], [['add-basics', 10]], []]);
 });
 
 const deck = {
@@ -132,6 +137,26 @@ test('学習カード: 検査', () => {
 	assert.equal(run({}, { symbols: [] }), 1);
 	assert.equal(run({}, { text: '穴が無い' }), 1);
 	assert.equal(run({}, { formula: '\\frac{a' }), 1);
+});
+
+test('学習カード: 基礎の問題は出典つきで先に並び、すでにあるカードは変えられない', () => {
+	const pages = [{ id: KEY, data: {} }];
+	const source = { title: '架空の用語集', url: 'https://example.com/terms', retrieved: '2027-01-01T00:00:00Z' };
+	const basic = { ...deck.cards[0], id: 'pressure', level: 'basic', text: '圧力の単位は {{blank}} である。', answer: 'Pa', wrong: ['J', 'W', 'K'], source };
+	const run = (next, before) => checkDecks([{ file: deckPath(KEY), data: next }], pages, () => before);
+	const more = { ...deck, cards: [basic, deck.cards[0]] };
+	assert.deepEqual(run(more, deck), []);
+	assert.equal(run({ ...deck, cards: [deck.cards[0], basic] }).length, 1);
+	assert.equal(run({ ...deck, cards: [{ ...basic, source: undefined }, deck.cards[0]] }).length, 1);
+	assert.equal(run({ ...deck, cards: [basic] }, deck).length, 1);
+	assert.equal(run({ ...deck, cards: [{ ...deck.cards[0], answer: '容積' }] }, deck).length, 1);
+	assert.deepEqual(run({ ...deck, cards: [{ ...deck.cards[0], explanation: '直した' }] }, deck), []);
+	assert.deepEqual(run({ ...deck, cards: [basic], retired: ['ideal-gas'] }, deck), []);
+	// 足す前と後で、今あるカードの行は1文字も変わらない。基礎が先に並ぶ
+	const [before, after] = [ankiText([deck]), ankiText([more])].map((t) => t.trimEnd().split('\n').slice(6));
+	assert.equal(after.length, 2);
+	assert.equal(after[1], before[0]);
+	assert.match(after[0], /圧力[\s\S]*架空の用語集[\s\S]*基礎"$/);
 });
 
 test('学習カード: Anki のデータは4列で、書き出すたびに同じ', () => {

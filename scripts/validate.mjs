@@ -1,10 +1,12 @@
 // 蒐集物の検査。形、URL、取得日時、全文転載の許諾、埋め込み HTML を確かめる。
 //   node scripts/validate.mjs
 import { readDeep } from '../lib/deep.mjs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'astro/zod';
+import { parse } from 'yaml';
 import { weekRange } from '../lib/dates.mjs';
-import { deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
+import { brokenCards, deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
 import { mathml } from '../lib/math.mjs';
 import { readRatings } from '../lib/ratings.mjs';
 import { readingChars } from '../lib/reading.mjs';
@@ -110,7 +112,8 @@ export function check(pages, { tasks, foundations }) {
 	return errors;
 }
 
-export function checkDecks(decks, pages) {
+/** @param before 送る前の版（git の HEAD）のカード。無ければ undefined */
+export function checkDecks(decks, pages, before = () => undefined) {
 	const schema = deckSchema(z);
 	return decks.flatMap(({ file, data, error }) => {
 		if (error) return [`${file}: YAML を読めません: ${error}`];
@@ -119,6 +122,7 @@ export function checkDecks(decks, pages) {
 		const errors = [];
 		if (file !== deckPath(data.key)) errors.push(`${file}: ファイル名は ${deckPath(data.key)} にしてください`);
 		if (!pages.some((p) => p.id === data.key)) errors.push(`${file}: 対象のトピックがありません`);
+		for (const id of brokenCards(before(file), parsed.data)) errors.push(`${file}: ${id}: すでにあるカードの id と表の文は変えられません（学習の記録が切れます）。誤りなら retired に id を書いて取り下げ、別の id で作り直してください`);
 		for (const card of parsed.data.cards) {
 			try {
 				renderCard(parsed.data, card);
@@ -151,10 +155,19 @@ export function bodyProblems(body) {
 	return problems;
 }
 
+/** 最後にコミットした版。git が無い所や、新しいファイルでは undefined */
+function committed(file) {
+	try {
+		return parse(execFileSync('git', ['show', `HEAD:${file}`], { cwd: STACKS, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }));
+	} catch {
+		return undefined;
+	}
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
 	const pages = readPages();
 	const decks = readDecks(STACKS);
-	const errors = [...check(pages, { tasks: loadTasks(), foundations: loadFoundations() }), ...checkDecks(decks, pages)];
+	const errors = [...check(pages, { tasks: loadTasks(), foundations: loadFoundations() }), ...checkDecks(decks, pages, committed)];
 	try {
 		await readRatings(STACKS);
 	} catch (error) {

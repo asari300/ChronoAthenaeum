@@ -1,4 +1,4 @@
-import { starsOf } from '../../lib/rating-key.mjs';
+import { basicsFor, starsOf } from '../../lib/rating-key.mjs';
 import { current, flush, refresh, save, type Change, type Rating } from './rating-store';
 
 const parse = (json?: string): Rating | undefined => (json ? JSON.parse(json) : undefined);
@@ -65,12 +65,22 @@ class CsRating extends HTMLElement {
 				button.setAttribute('aria-pressed', String(n === stars));
 			}
 		}
+		const note = this.querySelector<HTMLElement>('.cs-study-note');
+		if (!note) return;
 		const study = this.querySelector('.cs-study');
-		if (!study) return;
 		const on = this.rating?.study ?? false;
+		const basics = basicsFor(this.rating);
+		if (!study) {
+			// もうカードがある。未知度を上げたときだけ、足りない基礎の問題が加わる。
+			const more = basics - Number(note.dataset.basics ?? 0);
+			note.textContent = `次の朝の回で、基礎の問題が${more}問加わります。`;
+			note.hidden = more <= 0;
+			return;
+		}
+		note.textContent = `次の朝の回でカードができます。${basics ? `未知度が高いので、基礎の${basics}問から始まります。` : ''}`;
+		note.hidden = !on;
 		study.setAttribute('aria-pressed', String(on));
 		study.textContent = on ? '学習カードを依頼中（取り消す）' : '学習カードにする';
-		this.querySelector<HTMLElement>('.cs-study-note')!.hidden = !on;
 	}
 
 	private status(text: string, keep = false) {

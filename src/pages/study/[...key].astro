@@ -10,10 +10,10 @@ const cards = deck.cards.map((c) => renderCard(deck, c));
 	<cs-quiz class="not-content" data-key={deck.key}>
 		<p class="cs-meta"><span class="cs-count" role="status"></span></p>
 		{cards.map((c) => (
-			<section class="cs-q" data-id={c.id} hidden>
+			<section class="cs-q" data-id={c.id} data-level={c.basic ? 'basic' : 'main'} hidden>
 				<dl class="cs-context">
-					<div><dt>分野</dt><dd>{c.field}</dd></div>
-					<div><dt>出典</dt><dd>{deck.source}</dd></div>
+					<div><dt>分野</dt><dd>{c.field}{c.basic && <span class="cs-level">基礎</span>}</dd></div>
+					<div><dt>出典</dt><dd set:html={c.source} /></div>
 				</dl>
 				<p class="cs-question" set:html={c.question} />
 				<div class="cs-choices">
@@ -29,6 +29,7 @@ const cards = deck.cards.map((c) => renderCard(deck, c));
 						</ul>
 					)}
 					<p set:html={c.explanation} />
+					{c.url && <p class="cs-note">出典: <a href={c.url} rel="noopener noreferrer" set:html={c.source} /></p>}
 					<button type="button" class="cs-next">次へ</button>
 				</div>
 			</section>

@@ -61,13 +61,22 @@ tasks:
     schedule: { type: weekly, days: [2, 4, 6] }
     lookback: 14
     sections:
-      - { id: release, label: 公式リリース }
-      - { id: technical, label: 技術 }
-      - { id: community, label: MOD・コミュニティ }
-    focus: Java 版と統合版の更新、スナップショット、データパックや描画の仕様変更、NeoForge・Fabric・Paper の大きな動き。
+      - { id: release, label: 本体 }
+      - { id: mod, label: MOD・ローダー }
+      - { id: server, label: サーバー・プラグイン }
+      - { id: pack, label: MODパック・データパック }
+      - { id: tool, label: 道具・運用 }
+    repos: [FabricMC/fabric-loader, neoforged/NeoForge, MinecraftForge/MinecraftForge, QuiltMC/quilt-loader, PaperMC/Paper, PaperMC/Folia, PaperMC/Velocity, PurpurMC/Purpur, GeyserMC/Geyser]
+    focus: >-
+      Java 版と統合版の本体、MOD と MOD ローダー、サーバーソフトとプラグイン、MODパックとデータパック、
+      描画や負荷の改善、サーバーの運用（コンテナ、バックアップ、監視、負荷の測り方）と安全。
+      全体の中で最も大きいものを1件。past の section を見て、続けて同じ周辺分野にしない（大きな動きがあるときは別）。
+      対応する本体の版を必ず書く。
     sources:
       - minecraft.net の公式記事
-      - NeoForge、Fabric、PaperMC の公式発表
+      - Fabric、NeoForge、Forge、Quilt、PaperMC、Purpur、GeyserMC の公式発表
+      - Modrinth と CurseForge の公式ブログ、注目の MOD とパックの公式ページ
+      - Prism Launcher、packwiz、spark、BlueMap、itzg/docker-minecraft-server の公式リリース
   - id: foundations
     label: 基盤技術
     group: 技術紹介

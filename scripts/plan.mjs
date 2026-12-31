@@ -4,7 +4,8 @@
 //   node scripts/plan.mjs 2026-12-31 --part 2 --tasks python,rust   同じ日に、選んだテーマだけをもう1回分集める
 import { parseArgs } from 'node:util';
 import { addDays, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
-import { readDecks } from '../lib/cards.mjs';
+import { basicCount, readDecks } from '../lib/cards.mjs';
+import { basicsFor } from '../lib/rating-key.mjs';
 import { readRatings } from '../lib/ratings.mjs';
 import { STACKS, loadFoundations, loadTasks, readPages, writerModel } from '../lib/stacks.mjs';
 
@@ -49,13 +50,19 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 				.filter((p) => p.data?.level === 'topic' && p.data.task === task.id)
 				.sort((a, b) => b.id.localeCompare(a.id))
 				.slice(0, 30)
-				.map((p) => ({ date: p.data.date, title: p.data.title, ...(p.data.lookback ? { lookback: p.data.lookback.id } : {}) })),
+				.map((p) => ({ date: p.data.date, section: p.data.section, title: p.data.title, ...(p.data.lookback ? { lookback: p.data.lookback.id } : {}) })),
 			alreadyWritten: done.has(`${date}/${task.id}`),
 		};
 	});
 
-	const made = new Set(decks.map((d) => d.data?.key));
-	const study = ratings.filter((r) => r.study && !made.has(r.key)).map(({ key, title, comment }) => ({ key, title, comment }));
+	// 学習カード。印が付いてまだ無いものは作り、あるものは、未知度が上がって足りなくなった基礎の問題を足す。
+	const made = new Map(decks.map((d) => [d.data?.key, d.data]));
+	const study = only ? [] : ratings.flatMap((r) => {
+		const [deck, basics] = [made.get(r.key), basicsFor(r)];
+		const have = basicCount(deck);
+		if (deck ? basics <= have : !r.study) return [];
+		return [{ key: r.key, title: r.title, comment: r.comment, action: deck ? 'add-basics' : 'new', basics: basics - have }];
+	});
 
 	for (const id of only ?? []) if (!tasks.some((t) => t.id === id)) throw new Error(`collect/tasks.yaml に無いテーマです: ${id}`);
 

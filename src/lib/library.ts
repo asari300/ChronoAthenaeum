@@ -77,7 +77,7 @@ export type Deck = {
 	field: string;
 	source: string;
 	created: string;
-	cards: { id: string }[];
+	cards: { id: string; level?: 'basic' | 'main' }[];
 };
 export const decks = (): Deck[] =>
 	readDecks(STACKS)

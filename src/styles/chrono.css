@@ -119,6 +119,7 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 cs-quiz { display: block; }
 .cs-context { display: grid; gap: .15rem; margin: 0; font-size: var(--sl-text-sm); }
 .cs-context div { display: grid; grid-template-columns: 3rem 1fr; gap: .5rem; }
+.cs-level { margin-inline-start: .6rem; padding: 0 .5rem; border: 1px solid var(--sl-color-text-accent); border-radius: 1rem; color: var(--sl-color-text-accent); }
 .cs-context dt { color: var(--sl-color-gray-3); }
 .cs-context dd { margin: 0; }
 .cs-question { margin: 1.25rem 0; font-size: 1.2rem; line-height: 1.9; color: var(--sl-color-white); }

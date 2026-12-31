@@ -1,18 +1,19 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { basicCount } from '../../../lib/cards.mjs';
 import { decks, href, ratings } from '../../lib/library';
 const list = decks();
 const have = new Set(list.map((d) => d.key));
 const waiting = (await ratings()).filter((r) => r.study && !have.has(r.key));
 ---
 <StarlightPage frontmatter={{ title: '学習カード', tableOfContents: false }}>
-	<p>トピックのページで「学習カードにする」を押したものが、次の朝の回でここに並びます。</p>
+	<p>トピックのページで「学習カードにする」を押したものが、次の朝の回でここに並びます。未知度の☆が3つ以上なら、前提の用語や記号を問う基礎の問題から始まります。</p>
 	{list.length > 0 && (
 		<ul class="cs-days">
 			{list.map((d) => (
 				<li>
 					<a href={href(`study/${d.key}`)}>{d.title}</a>
-					<span>{d.field}、{d.cards.length}問 <cs-due data-key={d.key} data-ids={JSON.stringify(d.cards.map((c) => c.id))}></cs-due></span>
+					<span>{d.field}、{d.cards.length}問{basicCount(d) > 0 && `（うち基礎 ${basicCount(d)}問）`} <cs-due data-key={d.key} data-ids={JSON.stringify(d.cards.map((c) => c.id))}></cs-due></span>
 				</li>
 			))}
 		</ul>
