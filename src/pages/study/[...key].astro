@@ -1,0 +1,48 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { renderCard } from '../../../lib/cards.mjs';
+import { decks, href } from '../../lib/library';
+export const getStaticPaths = () => decks().map((deck) => ({ params: { key: deck.key }, props: { deck } }));
+const { deck } = Astro.props;
+const cards = deck.cards.map((c) => renderCard(deck, c));
+---
+<StarlightPage frontmatter={{ title: deck.title, tableOfContents: false }}>
+	<cs-quiz class="not-content" data-key={deck.key}>
+		<p class="cs-meta"><span class="cs-count" role="status"></span></p>
+		{cards.map((c) => (
+			<section class="cs-q" data-id={c.id} hidden>
+				<dl class="cs-context">
+					<div><dt>分野</dt><dd>{c.field}</dd></div>
+					<div><dt>出典</dt><dd>{deck.source}</dd></div>
+				</dl>
+				<p class="cs-question" set:html={c.question} />
+				<div class="cs-choices">
+					<button type="button" data-correct set:html={c.answer} />
+					{c.wrong.map((w) => <button type="button" set:html={w} />)}
+				</div>
+				<div class="cs-answer" hidden tabindex="-1">
+					<p class="cs-verdict"></p>
+					{c.formula && <div class="cs-math" set:html={c.formula} />}
+					{c.symbols.length > 0 && (
+						<ul class="cs-symbols">
+							{c.symbols.map((s) => <li><span set:html={s.symbol} /> = <Fragment set:html={s.en} />｜<Fragment set:html={s.ja} />{s.unit && <small>（<Fragment set:html={s.unit} />）</small>}</li>)}
+						</ul>
+					)}
+					<p set:html={c.explanation} />
+					<button type="button" class="cs-next">次へ</button>
+				</div>
+			</section>
+		))}
+		<div class="cs-done" hidden>
+			<p></p>
+			<button type="button" class="cs-again">全問をもう一度</button>
+		</div>
+	</cs-quiz>
+	<p class="cs-deck-links">
+		<a href={href(deck.key)}>トピックに戻る</a>
+		<a href={`/anki/${deck.key}.txt`} download={`${deck.key.split('/').at(-1)}.txt`}>Anki 用データ</a>
+	</p>
+</StarlightPage>
+<script>
+	import '../../scripts/quiz';
+</script>

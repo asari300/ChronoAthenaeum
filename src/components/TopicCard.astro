@@ -1,0 +1,22 @@
+---
+import { href, sectionOf, shortDate, taskOf, type Doc } from '../lib/library';
+import Impact from './Impact.astro';
+import Rating from './Rating.astro';
+interface Props { topic: Doc; showTask?: boolean; showDate?: boolean }
+const { topic, showTask = false, showDate = false } = Astro.props;
+const { data } = topic;
+---
+<article class="cs-card">
+	<p class="cs-meta">
+		{showDate && <span>{shortDate(data.date!)}</span>}
+		{showTask && <span>{taskOf(data.task)?.label}</span>}
+		{sectionOf(data.task, data.section) && <span>{sectionOf(data.task, data.section)}</span>}
+		<Impact value={data.impact} />
+	</p>
+	<h3><a href={href(topic.id)}>{data.title}</a></h3>
+	<p class="cs-summary">{data.summary}</p>
+	<div class="cs-card-foot">
+		<Rating key_={topic.id} title={data.title} impact={data.impact} compact />
+		<a class="cs-origin" href={href(`${topic.id}/origin`)}>原文<span class="sr-only">: {data.title}</span></a>
+	</div>
+</article>

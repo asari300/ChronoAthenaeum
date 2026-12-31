@@ -1,0 +1,23 @@
+---
+// 1日分の一覧。Top と日のページで使う。タスクごとに、まとめへのリンクとトピックを並べる。
+import { href, library, taskOf } from '../lib/library';
+import TopicCard from './TopicCard.astro';
+interface Props { date: string }
+const { date } = Astro.props;
+const lib = await library();
+const list = lib.tasksOf(date);
+---
+{list.map((task) => {
+	const topics = lib.topicsOf(task.id);
+	const label = taskOf(task.data.task)?.label ?? task.data.title;
+	return (
+		<section class="cs-task not-content" aria-labelledby={`t-${task.data.task}`}>
+			<header>
+				<h2 id={`t-${task.data.task}`}><a class="cs-plain" href={href(task.id)}>{label}</a></h2>
+				{task.data.status === 'failed' && <span class="cs-warn">確認できず</span>}
+			</header>
+			<p class="cs-task-summary">{task.data.summary}</p>
+			{topics.length > 0 && <div class="cs-cards">{topics.map((t) => <TopicCard topic={t} />)}</div>}
+		</section>
+	);
+})}

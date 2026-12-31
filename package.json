@@ -1,0 +1,31 @@
+{
+  "name": "chrono-athenaeum",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "validate": "node scripts/validate.mjs",
+    "build": "node scripts/validate.mjs && astro build --force",
+    "serve": "node scripts/serve.mjs",
+    "start": "npm run build && npm run serve",
+    "plan": "node scripts/plan.mjs",
+    "update-site": "node scripts/update.mjs",
+    "ratings:week": "node scripts/summarize-ratings.mjs",
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "@astrojs/markdown-remark": "^7.4.0",
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.5",
+    "jose": "^6.3.1",
+    "katex": "^0.19.6",
+    "starlight-theme-nord": "^0.1.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}

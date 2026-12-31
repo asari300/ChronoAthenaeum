@@ -1,0 +1,4 @@
+[submodule "WanderersStacks"]
+	path = WanderersStacks
+	url = https://github.com/asari300/WanderersStacks.git
+	branch = main

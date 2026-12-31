@@ -1,0 +1,44 @@
+---
+// 採点の部品。動きは src/scripts/rating.ts。
+import { decks, href, ratings } from '../lib/library';
+interface Props { key_: string; title: string; impact?: number; compact?: boolean }
+const { key_, title, impact, compact = false } = Astro.props;
+const saved = (await ratings()).find((r) => r.key === key_);
+const hasDeck = !compact && decks().some((d) => d.key === key_);
+---
+<cs-rating
+	class:list={['cs-rating', { compact }]}
+	data-key={key_}
+	data-title={title}
+	data-impact={impact}
+	data-stars={saved?.stars ?? 0}
+	data-comment={compact ? undefined : (saved?.comment ?? '')}
+	data-updated={saved?.updatedAt ?? ''}
+	data-study={saved?.study ? '1' : undefined}
+>
+	<div class="cs-stars" role="group" aria-label={`${title} の自分の採点`}>
+		{!compact && <span class="cs-label">自分の採点</span>}
+		{[1, 2, 3, 4, 5].map((n) => (
+			<button type="button" value={n} aria-pressed="false" aria-label={`☆${n}`}><span aria-hidden="true">★</span></button>
+		))}
+		<span class="cs-status" role="status"></span>
+	</div>
+	{!compact && (
+		<form>
+			<label for="cs-comment">コメント</label>
+			<textarea id="cs-comment" name="comment" rows="2" maxlength="4000" placeholder="気づいたこと、あとで試すこと"></textarea>
+			<div class="cs-actions">
+				<button type="submit">コメントを保存</button>
+				{hasDeck ? (
+					<a href={href(`study/${key_}`)}>学習カードを開く</a>
+				) : (
+					<button type="button" class="cs-study" aria-pressed="false">学習カードにする</button>
+				)}
+			</div>
+			<p class="cs-study-note" hidden>次の朝の回でカードができます。</p>
+		</form>
+	)}
+</cs-rating>
+<script>
+	import '../scripts/rating';
+</script>

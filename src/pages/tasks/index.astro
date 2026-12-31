@@ -1,0 +1,27 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { href, library, tasks } from '../../lib/library';
+const lib = await library();
+const week = ['月', '火', '水', '木', '金', '土', '日'];
+const groups = [...new Set(tasks.map((t) => t.group))];
+const count = (id: string) => lib.topics.filter((t) => t.data.task === id).length;
+---
+<StarlightPage frontmatter={{ title: '収集テーマ', tableOfContents: false }}>
+	<p>何を、いつ集めるかの一覧です。変えるときは <code>collect/tasks.yaml</code> を直します。「提案」は、依頼に名前が無く、こちらから加えたものです。</p>
+	<table>
+		<thead><tr><th>テーマ</th><th>集める日</th><th>見るもの</th><th>件数</th></tr></thead>
+		{groups.map((g) => (
+			<tbody>
+				<tr><th colspan="4" scope="rowgroup">{g}</th></tr>
+				{tasks.filter((t) => t.group === g).map((t) => (
+					<tr>
+						<td><a href={href(`tasks/${t.id}`)}>{t.label}</a>{t.proposal && <small>（提案）</small>}</td>
+						<td class="cs-nowrap">{t.schedule.type === 'daily' ? '毎日' : t.schedule.days!.map((d) => week[d - 1]).join('・')}</td>
+						<td>{t.sections ? t.sections.map((s) => s.label).join('、') : t.focus}</td>
+						<td>{count(t.id)}</td>
+					</tr>
+				))}
+			</tbody>
+		))}
+	</table>
+</StarlightPage>

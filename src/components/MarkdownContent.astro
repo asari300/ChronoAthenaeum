@@ -1,0 +1,67 @@
+---
+// 本文の前後に、階層に応じた部品を足す。リンクは蒐集物から自動で作るので、本文に書かなくてよい。
+import '@astrojs/starlight/style/markdown.css';
+import { href, library } from '../lib/library';
+import DayOverview from './DayOverview.astro';
+import DayStatus from './DayStatus.astro';
+import Rating from './Rating.astro';
+import TopicCard from './TopicCard.astro';
+
+const { entry, id } = Astro.locals.starlightRoute;
+const { data } = entry;
+const { level, original } = data;
+const lib = await library();
+const topics = level === 'task' ? lib.topicsOf(id) : [];
+const jst = (s: string) =>
+	new Date(s).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'medium', timeStyle: 'short' });
+
+let ranked = [] as typeof topics;
+if ((level === 'weekly' || level === 'monthly') && data.period) {
+	const { from, to } = data.period;
+	ranked = lib.topics
+		.filter((t) => t.data.date! >= from && t.data.date! <= to)
+		.sort((a, b) => (b.data.impact ?? 0) - (a.data.impact ?? 0))
+		.slice(0, 12);
+}
+---
+{level === 'day' && <DayStatus date={data.date!} />}
+{original && (
+	<dl class="cs-biblio not-content">
+		<div><dt>題名</dt><dd><a href={original.url} rel="noopener noreferrer">{original.title}</a></dd></div>
+		{original.authors && <div><dt>著者</dt><dd>{original.authors}</dd></div>}
+		{original.publisher && <div><dt>掲載元</dt><dd>{original.publisher}</dd></div>}
+		{original.published && <div><dt>公開日</dt><dd>{original.published}</dd></div>}
+		{original.identifier && <div><dt>識別子</dt><dd>{original.identifier}</dd></div>}
+		<div><dt>利用条件</dt><dd>{original.licenseUrl ? <a href={original.licenseUrl} rel="noopener noreferrer">{original.license}</a> : original.license}</dd></div>
+		<div><dt>取得日時</dt><dd>{jst(original.retrieved)}</dd></div>
+	</dl>
+)}
+<div class="sl-markdown-content"><slot /></div>
+{level === 'day' && <DayOverview date={data.date!} />}
+{topics.length > 0 && (
+	<section class="cs-task not-content" aria-labelledby="cs-topics">
+		<header><h2 id="cs-topics">トピック</h2></header>
+		<div class="cs-cards">{topics.map((t) => <TopicCard topic={t} />)}</div>
+	</section>
+)}
+{ranked.length > 0 && (
+	<section class="cs-task not-content" aria-labelledby="cs-ranked">
+		<header><h2 id="cs-ranked">期間中の主なトピック</h2></header>
+		<div class="cs-cards">{ranked.map((t) => <TopicCard topic={t} showTask showDate />)}</div>
+	</section>
+)}
+{level === 'topic' && <div class="not-content"><Rating key_={id} title={data.title} impact={data.impact} /></div>}
+{level === 'topic' && (
+	<section class="cs-sources not-content" aria-labelledby="cs-sources">
+		<h2 id="cs-sources">出典</h2>
+		<p><a class="cs-origin" href={href(`${id}/origin`)}>原文の情報と読みどころ</a></p>
+		<ol>
+			{data.sources.map((s) => (
+				<li>
+					<a href={s.url} rel="noopener noreferrer">{s.title}</a>
+					<span>{[s.publisher, s.published && `公開 ${s.published}`, `取得 ${jst(s.retrieved)}`, s.kind === 'secondary' && '二次情報'].filter(Boolean).join('、')}</span>
+				</li>
+			))}
+		</ol>
+	</section>
+)}

@@ -1,0 +1,16 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import TopicCard from '../../components/TopicCard.astro';
+import { library, tasks } from '../../lib/library';
+export const getStaticPaths = () => tasks.map((task) => ({ params: { task: task.id }, props: { task } }));
+const { task } = Astro.props;
+const topics = (await library()).topics.filter((t) => t.data.task === task.id);
+---
+<StarlightPage frontmatter={{ title: task.label, tableOfContents: false }}>
+	<p>{task.focus}</p>
+	{topics.length ? (
+		<div class="cs-cards not-content">{topics.map((t) => <TopicCard topic={t} showDate />)}</div>
+	) : (
+		<p>まだトピックがありません。</p>
+	)}
+</StarlightPage>

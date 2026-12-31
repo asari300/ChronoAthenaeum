@@ -1,0 +1,30 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import TopicCard from '../../components/TopicCard.astro';
+import { href, library, ratings } from '../../lib/library';
+const lib = await library();
+const list = (await ratings()).filter((r) => r.stars > 0 || r.comment).sort((a, b) => b.stars - a.stars || b.updatedAt.localeCompare(a.updatedAt));
+const rated = new Set(list.filter((r) => r.stars > 0).map((r) => r.key));
+const unrated = lib.topics.filter((t) => !rated.has(t.id)).slice(0, 12);
+---
+<StarlightPage frontmatter={{ title: '採点の一覧', tableOfContents: false }}>
+	{lib.ratingWeeks.length > 0 && (
+		<h2>週末のまとめ</h2>
+		<ul>{lib.ratingWeeks.map((d) => <li><a href={href(d.id)}>{d.data.title}</a>: {d.data.summary}</li>)}</ul>
+	)}
+	{list.length > 0 && (
+		<h2>採点したもの</h2>
+		<ul class="cs-days">
+			{list.map((r) => (
+				<li>
+					<a href={href(r.key)}>{r.title}</a>
+					<span><b class="cs-given" aria-label={`☆${r.stars}`}>{'★'.repeat(r.stars)}</b> {r.comment}</span>
+				</li>
+			))}
+		</ul>
+	)}
+	{unrated.length > 0 && (
+		<h2>まだ採点していないもの</h2>
+		<div class="cs-cards not-content">{unrated.map((t) => <TopicCard topic={t} showTask showDate />)}</div>
+	)}
+</StarlightPage>

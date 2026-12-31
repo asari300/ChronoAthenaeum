@@ -1,0 +1,23 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import DayOverview from '../components/DayOverview.astro';
+import DayStatus from '../components/DayStatus.astro';
+import { href, labelDate, library } from '../lib/library';
+const lib = await library();
+const latest = lib.days[0];
+---
+<StarlightPage frontmatter={{ title: latest ? labelDate(latest.data.date!) : '時流蒐集院', description: '最新の1日分', tableOfContents: false }}>
+	{latest ? (
+		<DayStatus date={latest.data.date!} />
+		<p class="cs-lead">{latest.data.summary}</p>
+		<DayOverview date={latest.data.date!} />
+	) : (
+		<p>まだ記録がありません。<code>git submodule update --init</code> で WanderersStacks を取り込んでください。</p>
+	)}
+	{lib.days.length > 1 && (
+		<h2>これまでの日</h2>
+		<ul class="cs-days">
+			{lib.days.slice(1, 31).map((d) => <li><a href={href(d.id)}>{labelDate(d.data.date!)}</a><span>{d.data.summary}</span></li>)}
+		</ul>
+	)}
+</StarlightPage>

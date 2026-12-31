@@ -1,0 +1,18 @@
+{
+	// 値（チーム名、AUD、メールアドレス、トークン）はここに書かない。すべて Worker の Secret に入れる。
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "chrono-athenaeum",
+	"main": "worker/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"assets": {
+		"directory": "./dist",
+		"binding": "ASSETS",
+		// 画像や CSS も含め、すべての要求を先に Worker へ通してログインを確かめる。
+		"run_worker_first": true,
+		"html_handling": "force-trailing-slash",
+		"not_found_handling": "404-page"
+	},
+	"observability": { "enabled": false }
+}

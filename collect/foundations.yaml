@@ -1,0 +1,44 @@
+# 技術紹介で順番に取り上げる候補。上から順に使う。
+# 原典の URL は、取り上げる日に確かめて origin に書く（ここには書かない）。
+# 終わったものは消さない。蒐集物の foundationId と突き合わせて、済みかどうかを判断する。
+items:
+  - { id: attention-is-all-you-need, title: Attention Is All You Need, by: Vaswani ほか, year: 2017, section: it }
+  - { id: hilbert-program, title: ヒルベルト・プログラム, by: David Hilbert, year: 1920年代, section: math }
+  - { id: navier-stokes, title: ナビエ–ストークス方程式の成立, by: Navier・Stokes, year: 1822–1845, section: multiphysics }
+  - { id: turing-computable-numbers, title: On Computable Numbers, by: Alan Turing, year: 1936, section: it }
+  - { id: courant-fem, title: 変分法と有限要素法の始まり, by: Richard Courant, year: 1943, section: multiphysics }
+  - { id: shannon-information, title: A Mathematical Theory of Communication, by: Claude Shannon, year: 1948, section: it }
+  - { id: cfl-condition, title: CFL 条件, by: Courant・Friedrichs・Lewy, year: 1928, section: multiphysics }
+  - { id: backpropagation, title: Learning representations by back-propagating errors, by: Rumelhart・Hinton・Williams, year: 1986, section: it }
+  - { id: simple-algorithm, title: SIMPLE 法, by: Patankar・Spalding, year: 1972, section: multiphysics }
+  - { id: godel-incompleteness, title: 不完全性定理, by: Kurt Gödel, year: 1931, section: math }
+  - { id: kalman-filter, title: カルマンフィルタ, by: Rudolf Kálmán, year: 1960, section: multiphysics }
+  - { id: relational-model, title: A Relational Model of Data for Large Shared Data Banks, by: E. F. Codd, year: 1970, section: it }
+  - { id: kolmogorov-1941, title: 乱流の局所構造（K41 理論）, by: Andrey Kolmogorov, year: 1941, section: multiphysics }
+  - { id: von-neumann-edvac, title: EDVAC に関する報告書の第一草稿, by: John von Neumann, year: 1945, section: it }
+  - { id: k-epsilon, title: k-ε 乱流モデル, by: Launder・Spalding, year: 1974, section: multiphysics }
+  - { id: fft, title: 高速フーリエ変換, by: Cooley・Tukey, year: 1965, section: it }
+  - { id: conjugate-gradient, title: 共役勾配法, by: Hestenes・Stiefel, year: 1952, section: multiphysics }
+  - { id: diffie-hellman, title: New Directions in Cryptography, by: Diffie・Hellman, year: 1976, section: it }
+  - { id: smagorinsky-les, title: LES とスマゴリンスキーモデル, by: Joseph Smagorinsky, year: 1963, section: multiphysics }
+  - { id: resnet, title: Deep Residual Learning, by: He ほか, year: 2015, section: it }
+  - { id: curry-howard, title: カリー–ハワード対応, by: Curry・Howard, year: 1934–1969, section: math }
+  - { id: dassl-dae, title: 微分代数方程式と DASSL, by: Linda Petzold, year: 1982, section: multiphysics }
+  - { id: unix, title: The UNIX Time-Sharing System, by: Ritchie・Thompson, year: 1974, section: it }
+  - { id: pantelides, title: DAE の指数低減, by: Constantinos Pantelides, year: 1988, section: multiphysics }
+  - { id: tcp-ip, title: A Protocol for Packet Network Intercommunication, by: Cerf・Kahn, year: 1974, section: it }
+  - { id: modelica-origin, title: Modelica と非因果モデリング, by: Hilding Elmqvist ほか, year: 1978–1997, section: multiphysics }
+  - { id: paxos-raft, title: 分散合意（Paxos と Raft）, by: Lamport、Ongaro・Ousterhout, year: 1998–2014, section: it }
+  - { id: lattice-boltzmann, title: 格子ボルツマン法, by: McNamara・Zanetti ほか, year: 1988, section: multiphysics }
+  - { id: lambda-calculus, title: ラムダ計算と判定問題, by: Alonzo Church, year: 1936, section: math }
+  - { id: noether-theorem, title: ネーターの定理, by: Emmy Noether, year: 1918, section: math }
+  - { id: pinn, title: Physics-Informed Neural Networks, by: Raissi・Perdikaris・Karniadakis, year: 2019, section: multiphysics }
+  - { id: git-merkle, title: ハッシュ木と Git, by: Ralph Merkle、Linus Torvalds, year: 1979–2005, section: it }
+  - { id: carnot-clausius, title: 熱力学第二法則, by: Carnot・Clausius, year: 1824–1865, section: multiphysics }
+  - { id: ddpm-diffusion, title: 拡散モデル, by: Sohl-Dickstein ほか、Ho ほか, year: 2015–2020, section: it }
+  - { id: fanger-pmv, title: 温熱快適性の PMV, by: P. O. Fanger, year: 1970, section: multiphysics }
+  - { id: llvm, title: LLVM と中間表現, by: Lattner・Adve, year: 2004, section: it }
+  - { id: multigrid, title: マルチグリッド法, by: Fedorenko、Brandt, year: 1961–1977, section: multiphysics }
+  - { id: bitter-lesson-scaling, title: スケーリング則, by: Kaplan ほか、Hoffmann ほか, year: 2020–2022, section: it }
+  - { id: monte-carlo, title: モンテカルロ法とメトロポリス法, by: Metropolis ほか, year: 1949–1953, section: math }
+  - { id: gaussian-splatting, title: 3D Gaussian Splatting, by: Kerbl ほか, year: 2023, section: it }

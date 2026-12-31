@@ -1,0 +1,175 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
+import { normalizeRating, ratingPath, readRatings, writeRating } from '../lib/ratings.mjs';
+import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
+import { DAILY_TOPICS, planFor } from '../scripts/plan.mjs';
+import { createServer } from '../scripts/serve.mjs';
+import { summarize } from '../scripts/summarize-ratings.mjs';
+import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
+import { ankiText, deckPath } from '../lib/cards.mjs';
+
+const tasks = loadTasks();
+const foundations = loadFoundations();
+const KEY = '2026-12-31/llm-news/example';
+const dir = () => fs.mkdtemp(path.join(os.tmpdir(), 'stacks-'));
+
+test('日付: 年またぎの週と日本時間の区切り', () => {
+	assert.equal(isoWeek('2026-12-31'), '2026-w53');
+	assert.equal(isoWeek('2027-01-03'), '2026-w53');
+	assert.equal(isoWeek('2027-01-04'), '2027-w01');
+	assert.deepEqual(weekRange('2026-w53'), { from: '2026-12-28', to: '2027-01-03' });
+	assert.throws(() => weekRange('2027-w53'));
+	assert.equal(jstDate('2026-12-31T15:00:00Z'), '2027-01-01');
+	assert.equal(previousMonth('2027-01-01'), '2026-12');
+});
+
+test('計画: 曜日の割り振りと、前回の続きからの期間', () => {
+	const ids = (date, pages = []) => planFor(date, { tasks, foundations, pages }).tasks.map((t) => t.id);
+	assert.ok(ids('2027-01-04').includes('rumoca')); // 月
+	assert.ok(ids('2027-01-07').includes('rumoca')); // 木
+	assert.ok(!ids('2027-01-05').includes('rumoca'));
+	const perWeek = ['04', '05', '06', '07', '08', '09', '10'].flatMap((d) => ids(`2027-01-${d}`));
+	for (const t of tasks.filter((t) => t.schedule.type === 'weekly'))
+		assert.equal(perWeek.filter((id) => id === t.id).length, t.schedule.days.length, t.id);
+
+	const page = (date, status) => ({ id: `${date}/rumoca`, data: { level: 'task', task: 'rumoca', date, status, checkedUntil: `${date}T00:00:00Z` } });
+	const plan = planFor('2027-01-07', { tasks, foundations, pages: [page('2026-12-31', 'ok'), page('2027-01-04', 'failed')] });
+	assert.equal(plan.tasks.find((t) => t.id === 'rumoca').since, '2026-12-31T00:00:00.000Z');
+});
+
+test('計画: 週と月のまとめは記録があり未作成のときだけ', () => {
+	const pages = [{ id: '2026-12-31', data: { level: 'day', date: '2026-12-31' } }];
+	const at = (date, extra = []) => planFor(date, { tasks, foundations, pages: [...pages, ...extra] }).digests.map((d) => d.id);
+	assert.deepEqual(at('2027-01-01'), ['2026-12']);
+	assert.deepEqual(at('2027-01-04'), ['2026-w53', '2026-12']);
+	assert.deepEqual(at('2027-01-05', [{ id: 'weekly/2026-w53', data: { level: 'weekly' } }]), ['2026-12']);
+});
+
+test('計画: どの曜日も同じ件数になる', () => {
+	const day = [{ id: '2026-12-31', data: { level: 'day', date: '2026-12-31' } }];
+	for (let d = 4; d <= 17; d++) {
+		const date = `2027-01-${String(d).padStart(2, '0')}`;
+		const plan = planFor(date, { tasks, foundations, pages: d === 4 ? day : [] });
+		const total = plan.tasks.reduce((n, t) => n + t.topics, 0) + plan.digests.length;
+		assert.equal(total, DAILY_TOPICS, date);
+	}
+});
+
+test('計画: 学習の印が付き、カードがまだ無いものだけを出す', () => {
+	const ratings = [{ key: KEY, title: '例', comment: '式の意味', study: true }, { key: '2026-12-31/cv-news/b', title: '別', study: false }];
+	const at = (decks) => planFor('2027-01-01', { tasks, foundations, pages: [], ratings, decks }).study.map((s) => s.key);
+	assert.deepEqual(at([]), [KEY]);
+	assert.deepEqual(at([{ data: { key: KEY } }]), []);
+});
+
+const deck = {
+	schema: 1, key: KEY, title: '例', field: '熱力学', source: '架空の教科書', created: '2027-01-01T00:00:00Z',
+	cards: [{ id: 'ideal-gas', text: '理想気体の式で $V$ は {{blank}} を表す。', answer: '体積', wrong: ['電圧', '速度', '粘度'], explanation: '記号の意味は "分野" で変わる。a < b', formula: 'pV = nRT', symbols: [{ symbol: 'V', en: 'Volume', ja: '体積', unit: 'm³' }] }],
+};
+
+test('学習カード: 検査', () => {
+	const pages = [{ id: KEY }];
+	const run = (patch, card = {}) => checkDecks([{ file: deckPath(KEY), data: { ...deck, ...patch, cards: [{ ...deck.cards[0], ...card }] } }], pages).length;
+	assert.equal(run({}), 0);
+	assert.equal(run({ field: undefined }), 1);
+	assert.equal(run({}, { wrong: ['体積', '速度', '粘度'] }), 1);
+	assert.equal(run({}, { symbols: [] }), 1);
+	assert.equal(run({}, { text: '穴が無い' }), 1);
+	assert.equal(run({}, { formula: '\\frac{a' }), 1);
+});
+
+test('学習カード: Anki のデータは4列で、書き出すたびに同じ', () => {
+	const text = ankiText([deck]);
+	assert.equal(text, ankiText([deck]));
+	const row = text.split('\n').filter((l) => l && !l.startsWith('#'));
+	assert.equal(row.length, 1);
+	assert.equal(row[0].split('\t').length, 4);
+	assert.match(row[0], /分野: 熱力学/);
+	assert.match(row[0], /出典: 架空の教科書/);
+	assert.match(row[0], /Volume｜体積/);
+	assert.match(row[0], /a &lt; b/);
+});
+
+test('採点: 形の検査、保存、古い上書きの拒否', async () => {
+	const d = await dir();
+	assert.throws(() => normalizeRating({ key: '../x', stars: 3 }));
+	assert.throws(() => normalizeRating({ key: KEY, stars: 6 }));
+	assert.equal(ratingPath(KEY), 'ratings/items/2026/2026-12-31__llm-news__example.json');
+	await writeRating(d, { key: KEY, stars: 4, comment: '良い', updatedAt: '2026-12-31T02:00:00Z' });
+	await writeRating(d, { key: KEY, stars: 1, updatedAt: '2026-12-31T01:00:00Z' });
+	const [r] = await readRatings(d);
+	assert.equal(r.stars, 4);
+	assert.equal(r.comment, '良い');
+});
+
+test('サーバー: 保存でき、よそのサイトとフォルダの外は拒む', async () => {
+	const d = await dir();
+	const dist = path.join(d, 'dist');
+	await fs.mkdir(dist);
+	await fs.writeFile(path.join(dist, 'index.html'), 'top');
+	await fs.writeFile(path.join(d, 'secret.txt'), 'secret');
+	const server = createServer({ dist, stacksDir: d });
+	await new Promise((r) => server.listen(0, '127.0.0.1', r));
+	const { port } = server.address();
+	const base = `http://127.0.0.1:${port}`;
+	const put = (headers) =>
+		fetch(`${base}/api/ratings`, { method: 'PUT', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify({ key: KEY, stars: 5 }) });
+	try {
+		assert.equal((await put({ origin: base })).status, 200);
+		assert.equal((await put({ origin: 'https://evil.example' })).status, 403);
+		assert.equal((await put({})).status, 403);
+		assert.equal((await put({ origin: base, 'content-type': 'text/plain' })).status, 415);
+		assert.equal((await (await fetch(`${base}/api/ratings`)).json()).ratings[0].stars, 5);
+		assert.equal(await (await fetch(`${base}/`)).text(), 'top');
+		assert.notEqual(await (await fetch(`${base}/..%2fsecret.txt`)).text(), 'secret');
+	} finally {
+		server.close();
+	}
+});
+
+test('集計: 平均、未採点、コメントの無害化、所見の維持', () => {
+	const ratings = [
+		{ key: KEY, task: 'llm-news', stars: 4, impact: 3, comment: '表 | と <b>HTML</b> [x](javascript:1)', title: '例', updatedAt: '2026-12-31T03:00:00Z' },
+		{ key: '2026-12-20/llm-news/old', task: 'llm-news', stars: 1, comment: '', title: '前の週', updatedAt: '2026-12-20T03:00:00Z' },
+	];
+	const topic = (id, title) => ({ id, data: { level: 'topic', date: id.slice(0, 10), title } });
+	const text = summarize('2026-w53', { ratings, tasks, pages: [topic(KEY, '例'), topic('2026-12-31/cv-news/other', '別の例')], commentary: '残す文' });
+	assert.match(text, /済 1 \/ 蒐集 2。この週に付けた☆の平均は 4\.0/);
+	assert.match(text, /残す文/);
+	assert.doesNotMatch(text, /前の週/);
+	assert.deepEqual(bodyProblems(text.split('---\n').slice(2).join('---\n')), []);
+});
+
+test('検査: 危ない本文と、許諾の無い全文転載を止める', () => {
+	assert.deepEqual(bodyProblems('文章 `<b>` と a < b と\n```html\n<script>\n```\n<https://example.com>'), []);
+	assert.equal(bodyProblems('<script>alert(1)</script>').length, 1);
+	assert.equal(bodyProblems('[x](javascript:alert(1))').length, 1);
+	assert.equal(bodyProblems('![x](https://example.com/a.png)').length, 1);
+
+	const at = '2026-12-31T00:00:00Z';
+	const src = { title: 't', url: 'https://example.com/a', retrieved: at };
+	const base = { date: '2026-12-31', title: 't', summary: 's' };
+	const file = (id, data, body = '') => ({ file: `days/2026/${id}.md`, id, data, body });
+	const pages = [
+		file('2026-12-31', { level: 'day', ...base }),
+		file('2026-12-31/llm-news', { level: 'task', task: 'llm-news', status: 'ok', checkedUntil: at, ...base }),
+		file(KEY, { level: 'topic', task: 'llm-news', section: 'model', impact: 3, impactReason: 'r', certainty: 'confirmed', sources: [src], ...base }),
+		file(`${KEY}/origin`, { level: 'origin', task: 'llm-news', date: '2026-12-31', title: 't', original: { ...src, license: 'CC BY 4.0', fulltext: false } }),
+	];
+	assert.deepEqual(check(pages, { tasks, foundations }), []);
+	const change = (i, patch) => check(pages.map((p, n) => (n === i ? { ...p, data: { ...p.data, ...patch } } : p)), { tasks, foundations });
+	assert.equal(change(3, { original: { ...src, license: '© Example', fulltext: true } }).length, 1);
+	assert.equal(change(2, { section: 'nope' }).length, 1);
+	assert.equal(change(2, { head: [{ tag: 'script', content: 'x' }] }).length, 1);
+	assert.equal(change(2, { sources: [{ ...src, url: 'http://example.com/a' }] }).length > 0, true);
+});
+
+test('定義: ID の重複が無い', () => {
+	for (const list of [tasks, foundations]) assert.equal(new Set(list.map((x) => x.id)).size, list.length);
+	assert.equal(pageId('days/2026/2026-12-31/llm-news/example/origin.md'), `${KEY}/origin`);
+	assert.equal(pageId('days/2026/2026-12-31/index.md'), '2026-12-31');
+});

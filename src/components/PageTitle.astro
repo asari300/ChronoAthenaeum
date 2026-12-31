@@ -1,0 +1,41 @@
+---
+import { href, labelDate, library, sectionOf, taskOf } from '../lib/library';
+import Impact from './Impact.astro';
+import Rating from './Rating.astro';
+
+const { entry, id } = Astro.locals.starlightRoute;
+const { data } = entry;
+const lib = await library();
+const parts = id.split('/');
+const inDay = ['day', 'task', 'topic', 'origin'].includes(data.level ?? '');
+
+const crumbs: { label: string; to: string }[] = [];
+if (inDay) {
+	crumbs.push({ label: '最新', to: href('') });
+	if (parts.length > 1) crumbs.push({ label: labelDate(parts[0]!), to: href(parts[0]!) });
+	if (parts.length > 2) crumbs.push({ label: taskOf(parts[1])?.label ?? parts[1]!, to: href(parts.slice(0, 2).join('/')) });
+	if (parts.length > 3) {
+		const topic = lib.byId.get(parts.slice(0, 3).join('/'));
+		if (topic) crumbs.push({ label: topic.data.title, to: href(topic.id) });
+	}
+}
+const section = sectionOf(data.task, data.section);
+---
+
+{crumbs.length > 0 && (
+	<nav class="cs-crumbs" aria-label="上の階層">
+		<ol>{crumbs.map((c) => <li><a href={c.to}>{c.label}</a></li>)}</ol>
+	</nav>
+)}
+<h1 id="_top">{data.title}</h1>
+{data.level === 'topic' && (
+	<div class="cs-topic-head">
+		<p class="cs-meta">
+			{section && <span>{section}</span>}
+			<Impact value={data.impact} />
+			{data.certainty === 'partial' && <span class="cs-warn">一部未確認</span>}
+		</p>
+		{data.impactReason && <p class="cs-reason">{data.impactReason}</p>}
+		<Rating key_={id} title={data.title} impact={data.impact} compact />
+	</div>
+)}
