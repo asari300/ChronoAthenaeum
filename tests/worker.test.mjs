@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose';
 import { studyFile } from '../lib/study.mjs';
-import worker, { handleApi, refusal } from '../worker/index.ts';
+import { pack, packOf } from '../lib/pack.mjs';
+import worker, { handleApi, readAsset, refusal } from '../worker/index.ts';
 
 const KEY = '2026-12-31/llm-news/example';
 const env = {
@@ -49,6 +50,27 @@ test('設定前やログイン前は、どのページも中身を返さない',
 		assert.equal(res.status, 403, path);
 		assert.doesNotMatch(await res.text(), /private/);
 	}
+});
+
+test('まとめた古いページを、同じアドレスで返す', async () => {
+	const bytes = (t) => new TextEncoder().encode(t);
+	const files = new Map([
+		['/2026-12-31/', bytes('new day')],
+		['/_pack/day-2026-01-02.bin', pack([['/2026-01-02/', bytes('古い日')], ['/2026-01-02/llm-news/x/', bytes('記事')]])],
+		['/_pack/search-ab.bin', pack([['/pagefind/fragment/ja_ab12.pf_fragment', new Uint8Array([31, 139, 0, 255])]])],
+	]);
+	const ASSETS = { fetch: async (r) => { const f = files.get(new URL(r.url).pathname); return f ? new Response(f) : new Response('ありません', { status: 404 }); } };
+	const get = (p, method = 'GET') => readAsset(new Request(`https://x.example${p}`, { method }), { ASSETS });
+	assert.equal(await (await get('/2026-12-31/')).text(), 'new day');
+	assert.equal(await (await get('/2026-01-02/')).text(), '古い日');
+	const page = await get('/2026-01-02/llm-news/x/');
+	assert.deepEqual([await page.text(), page.status, page.headers.get('content-type')], ['記事', 200, 'text/html; charset=utf-8']);
+	const moved = await get('/2026-01-02/llm-news/x');
+	assert.deepEqual([moved.status, moved.headers.get('location')], [307, '/2026-01-02/llm-news/x/']);
+	assert.deepEqual([...new Uint8Array(await (await get('/pagefind/fragment/ja_ab12.pf_fragment')).arrayBuffer())], [31, 139, 0, 255]);
+	for (const p of ['/2026-01-02/none/', '/2026-01-03/', '/pagefind/fragment/ja_ab99.pf_fragment', '/2026-01-02/__proto__/']) assert.equal((await get(p)).status, 404, p);
+	assert.equal(await (await get('/2026-01-02/', 'HEAD')).text(), '');
+	assert.equal(packOf('/anki/2026-01-02/a.txt'), undefined);
 });
 
 const realFetch = globalThis.fetch;

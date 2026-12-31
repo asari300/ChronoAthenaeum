@@ -1,6 +1,7 @@
 // Cloudflare 側の入口。ログイン済みの本人にだけサイトを返し、採点と学習の進み具合を WanderersStacks に書き込む。
 // どの URL（workers.dev、プレビュー、独自ドメイン）でも、Access の署名を確かめられなければ何も返さない。
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
+import { packOf, packPath, packType, unpack } from '../lib/pack.mjs';
 import { byteRange } from '../lib/range.mjs';
 import { parseRating, ratingFile } from '../lib/rating-file.mjs';
 import { mergeRating, normalizeRating, ratingPath, sameRating } from '../lib/rating-key.mjs';
@@ -175,6 +176,21 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 	}
 }
 
+/** 古い日のページと検索のデータは、まとめて置いてある（lib/pack.mjs）。新しい日は、ふつうのファイルを先に見る。 */
+export async function readAsset(request: Request, env: Env): Promise<Response> {
+	const url = new URL(request.url);
+	const bare = /^\/\d{4}-\d{2}-\d{2}(\/[a-z0-9-]+)*$/.test(url.pathname);
+	const pathname = bare ? `${url.pathname}/` : url.pathname;
+	const name = ['GET', 'HEAD'].includes(request.method) ? packOf(pathname) : undefined;
+	const plain = name?.startsWith('search-') ? undefined : await env.ASSETS.fetch(request);
+	if (!name || (plain && plain.status !== 404)) return plain!;
+	const pack = await env.ASSETS.fetch(new Request(new URL(packPath(name), url)));
+	const body = pack.status === 200 ? unpack(await pack.arrayBuffer(), pathname) : undefined;
+	if (!body) return plain ?? env.ASSETS.fetch(request);
+	if (bare) return new Response(null, { status: 307, headers: { location: pathname } });
+	return new Response(request.method === 'HEAD' ? null : body, { headers: { 'content-type': packType(name) } });
+}
+
 export default {
 	async fetch(request: Request, env: Env): Promise<Response> {
 		const reason = await refusal(request, env);
@@ -185,7 +201,7 @@ export default {
 			});
 		const { pathname } = new URL(request.url);
 		if (Object.hasOwn(APIS, pathname)) return handleApi(request, env);
-		const res = await env.ASSETS.fetch(request);
+		const res = await readAsset(request, env);
 		const headers = new Headers(res.headers);
 		for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);
 		if (pathname.startsWith('/_astro/')) headers.set('cache-control', 'private, max-age=31536000, immutable');

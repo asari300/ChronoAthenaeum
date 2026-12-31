@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "astro dev",
     "validate": "node scripts/validate.mjs",
-    "build": "node scripts/validate.mjs && astro build --force",
+    "build": "node scripts/validate.mjs && astro build --force && node scripts/pack.mjs",
     "serve": "node scripts/serve.mjs",
     "start": "npm run build && npm run serve",
     "plan": "node scripts/plan.mjs",

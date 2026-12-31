@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { packOf, packPath, packType, unpack } from '../lib/pack.mjs';
 import { byteRange } from '../lib/range.mjs';
 import { apiHandler, isApi } from '../lib/ratings-api.mjs';
 import { ROOT, STACKS } from '../lib/stacks.mjs';
@@ -28,6 +29,13 @@ export function createServer({ dist = path.join(ROOT, 'dist'), stacksDir = STACK
 		if (req.method !== 'GET' && req.method !== 'HEAD') return void res.writeHead(405).end();
 		const target = path.join(dist, path.normalize(pathname));
 		if (target !== dist && !target.startsWith(dist + path.sep)) return void res.writeHead(403).end();
+		const name = packOf(pathname);
+		const packed = name && path.join(dist, packPath(name));
+		if (packed && fs.existsSync(packed)) {
+			const all = fs.readFileSync(packed);
+			const body = unpack(all.buffer.slice(all.byteOffset, all.byteOffset + all.byteLength), pathname);
+			if (body) return void res.writeHead(200, { 'content-type': packType(name), 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }).end(req.method === 'HEAD' ? undefined : body);
+		}
 		const isDir = fs.statSync(target, { throwIfNoEntry: false })?.isDirectory();
 		if (isDir && !pathname.endsWith('/')) return void res.writeHead(301, { location: `${encodeURI(pathname)}/` }).end();
 		const file = isDir ? path.join(target, 'index.html') : target;
