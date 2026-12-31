@@ -1,24 +1,26 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { renderCard } from '../../../lib/cards.mjs';
-import { decks, href } from '../../lib/library';
+import Rating from '../../components/Rating.astro';
+import { decks, href, ratings, slim } from '../../lib/library';
 export const getStaticPaths = () => decks().map((deck) => ({ params: { key: deck.key }, props: { deck } }));
 const { deck } = Astro.props;
+const saved = deck.group && slim((await ratings()).find((r) => r.key === deck.key));
 const cards = deck.cards.map((c) => renderCard(deck, c));
 ---
 <StarlightPage frontmatter={{ title: deck.title, tableOfContents: false }}>
-	<cs-quiz class="not-content" data-key={deck.key}>
+	<cs-quiz class="not-content" data-key={deck.key} data-lesson={deck.group && (saved ? JSON.stringify(saved) : '')}>
 		<p class="cs-meta"><span class="cs-count" role="status"></span></p>
 		{cards.map((c) => (
-			<section class="cs-q" data-id={c.id} data-level={c.basic ? 'basic' : 'main'} hidden>
+			<section class="cs-q" data-id={c.id} data-level={c.basic ? 'basic' : 'main'} data-rank={c.rank} hidden>
 				<dl class="cs-context">
 					<div><dt>分野</dt><dd>{c.field}{c.basic && <span class="cs-level">基礎</span>}</dd></div>
 					<div><dt>出典</dt><dd set:html={c.source} /></div>
 				</dl>
 				<p class="cs-question" set:html={c.question} />
 				<div class="cs-choices">
-					<button type="button" data-correct set:html={c.answer} />
-					{c.wrong.map((w) => <button type="button" set:html={w} />)}
+					<button type="button" data-correct lang={c.lang} set:html={c.answer} />
+					{c.wrong.map((w) => <button type="button" lang={c.lang} set:html={w} />)}
 				</div>
 				<div class="cs-answer" hidden tabindex="-1">
 					<p class="cs-verdict"></p>
@@ -40,8 +42,15 @@ const cards = deck.cards.map((c) => renderCard(deck, c));
 			<button type="button" class="cs-again">全問をもう一度</button>
 		</div>
 	</cs-quiz>
+	{deck.group && (
+		<div class="cs-understanding not-content">
+			<p>どのくらい分かりましたか。☆が少ないほど、問題が増えます。</p>
+			<Rating key_={deck.key} title={deck.title} mode="axes" />
+		</div>
+	)}
 	<p class="cs-deck-links">
-		<a href={href(deck.key)}>トピックに戻る</a>
+		<a href={href(deck.key)}>{deck.group ? '課に戻る' : 'トピックに戻る'}</a>
+		<a href={href('review')}>今日の復習</a>
 		<a href={`/anki/${deck.key}.txt`} download={`${deck.key.split('/').at(-1)}.txt`}>Anki 用データ</a>
 	</p>
 </StarlightPage>

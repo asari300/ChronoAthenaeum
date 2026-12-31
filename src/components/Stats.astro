@@ -2,12 +2,16 @@
 // 期間中の全件を、分野・国・公開区分ごとに、件数と☆で見せる。
 // 棒の長さが件数、色の濃さが☆の数。未採点は輪郭だけにして、低い採点と混ぜない。
 import { OPENNESS, countryName, tally, topicCountries } from '../../lib/origin.mjs';
-import { AXES } from '../../lib/rating-key.mjs';
+import { AXES, LESSON_AXES } from '../../lib/rating-key.mjs';
+import type { TRACKS } from '../../lib/tracks.mjs';
 import { library, ratings, taskOf } from '../lib/library';
-interface Props { from?: string; to?: string }
-const { from = '0000', to = '9999' } = Astro.props;
+/** track を渡すと、語学か趣味だけを数える。渡さなければ技術の記事だけ */
+interface Props { from?: string; to?: string; track?: (typeof TRACKS)[number] }
+const { from = '0000', to = '9999', track } = Astro.props;
+const axes = track?.id === 'language' ? LESSON_AXES : AXES;
+const uid = track?.id ?? 'news';
 const lib = await library();
-const topics = lib.topics
+const topics = (track?.id === 'language' ? lib.lessons : track?.id === 'hobby' ? lib.stories : lib.topics)
 	.filter((t) => t.data.date! >= from && t.data.date! <= to)
 	.map((t) => ({ key: t.id, data: t.data }));
 const saved = await ratings();
@@ -24,13 +28,13 @@ const kinds: { title: string; note?: string; of: Group }[] = [
 	{ title: '公開の度合い', of: (t) => [{ id: t.data.openness ?? 'unknown', label: OPENNESS[t.data.openness ?? 'unknown'] }] },
 	{ title: '書いたモデル', of: (t) => (t.data.model ?? ['不明']).map((m) => ({ id: m, label: m })) },
 ];
-const panels = AXES.map((axis) => ({
+const panels = axes.map((axis) => ({
 	axis,
 	all: tally(topics, saved, everything, axis.id)[0],
 	count: tally(topics.filter((t) => !later.includes(t)), saved, everything, axis.id)[0] ?? { rated: 0, total: 0 },
 	later: tally(later, saved, everything, axis.id)[0],
 	charts: [
-		...kinds.map(({ of, ...k }) => ({ ...k, rows: tally(fresh, saved, of, axis.id) })),
+		...(track ? kinds.slice(0, 1) : kinds).map(({ of, ...k }) => ({ ...k, rows: tally(fresh, saved, of, axis.id) })),
 		// 過去の出来事は、ここでだけ数える。
 		...(back ? [{ title: '新しい話題と過去の出来事', note: undefined, rows: tally(topics, saved, (t: T) => [t.data.lookback ? { id: 'back', label: '過去の出来事' } : { id: 'new', label: '新しい話題' }], axis.id) }] : []),
 	].filter((c) => c.rows.length),
@@ -38,12 +42,12 @@ const panels = AXES.map((axis) => ({
 const avg = (v: number | null) => (v === null ? '—' : v.toFixed(1));
 ---
 {topics.length > 0 && (
-	<section class="cs-stats not-content" aria-labelledby="cs-stats">
-		<h2 id="cs-stats">件数と☆</h2>
-		<fieldset class="cs-switch">
+	<section class="cs-stats not-content" aria-labelledby={`cs-stats-${uid}`}>
+		<h2 id={`cs-stats-${uid}`}>{track ? `${track.label}の件数と☆` : '件数と☆'}</h2>
+		{axes.length > 1 && <fieldset class="cs-switch">
 			<legend class="sr-only">☆の軸</legend>
-			{AXES.map((x, i) => <label><input type="radio" name="cs-axis" value={x.id} checked={i === 0} /><span>{x.label}</span></label>)}
-		</fieldset>
+			{axes.map((x, i) => <label><input type="radio" name={`cs-axis-${uid}`} value={x.id} checked={i === 0} /><span>{x.label}</span></label>)}
+		</fieldset>}
 		<p class="cs-note">次にサイトを組み立てたとき（毎朝）に、新しい採点が入ります。</p>
 		{back > 0 && <p class="cs-note">過去の出来事の{back}件は、分野から書いたモデルまでの図には入れず、最後の図で分けて示します。</p>}
 		<ul class="cs-legend" aria-label="凡例">
@@ -96,11 +100,12 @@ const avg = (v: number | null) => (v === null ? '—' : v.toFixed(1));
 	</section>
 )}
 <script>
-	const root = document.querySelector('.cs-stats');
-	const show = () => {
-		const axis = root?.querySelector<HTMLInputElement>('.cs-switch input:checked')?.value;
-		for (const p of root?.querySelectorAll<HTMLElement>('[data-axis-panel]') ?? []) p.hidden = p.dataset.axisPanel !== axis;
-	};
-	root?.querySelector('.cs-switch')?.addEventListener('change', show);
-	show(); // 戻るボタンで開き直したとき、選んだ軸が残っていることがある
+	for (const root of document.querySelectorAll('.cs-stats')) {
+		const show = () => {
+			const axis = root.querySelector<HTMLInputElement>('.cs-switch input:checked')?.value;
+			if (axis) for (const p of root.querySelectorAll<HTMLElement>('[data-axis-panel]')) p.hidden = p.dataset.axisPanel !== axis;
+		};
+		root.querySelector('.cs-switch')?.addEventListener('change', show);
+		show(); // 戻るボタンで開き直したとき、選んだ軸が残っていることがある
+	}
 </script>

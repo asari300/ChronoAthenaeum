@@ -1,0 +1,74 @@
+# 英語。1行が1つの単元で「id | 題 | 要点」。上から順に進む。1つの単元に2日かける（1日目は形、2日目は使い分け）。
+# 途中に足すときは、まだ進んでいない所へ入れる。id は変えない。
+days: 2
+units:
+  - be-present | be 動詞の現在 | am / is / are、主語との組、短縮形
+  - be-negative-question | be 動詞の否定と疑問 | not の位置、語順の入れ替え、短い答え
+  - articles-basic | a / an と the | 初めて出すもの、互いに分かっているもの、音で決まる an
+  - plurals | 名詞の複数形 | -s / -es の読み分け、不規則な複数
+  - countable | 数えられる名詞と数えられない名詞 | water、information、a piece of
+  - present-simple | 一般動詞の現在 | 習慣と事実、三単現の -s とその発音
+  - do-support | do / does の否定と疑問 | 動詞は原形に戻る
+  - pronouns-case | 代名詞の形 | I / me / my / mine、it と its
+  - demonstratives | this / that と複数 | 近い遠い、these / those
+  - there-be | there is / there are | 存在を言う、特定のものには使わない
+  - prepositions-place | 場所の前置詞 | at / in / on の見分け
+  - prepositions-time | 時の前置詞 | at / on / in、前置詞の要らない言い方
+  - frequency-adverbs | 頻度の副詞 | always から never まで、置く位置
+  - imperatives | 命令と依頼 | Please、Don't、Let's
+  - can-ability | can / can't | 能力、許可、弱い発音 /kən/
+  - present-continuous | 現在進行形 | いましていること、-ing のつづり
+  - simple-vs-continuous | 現在形と現在進行形 | 進行形にしにくい動詞（know、have など）
+  - past-be | was / were | 過去の状態
+  - past-regular | 規則動詞の過去 | -ed の3つの読み /t/ /d/ /ɪd/
+  - past-irregular | 不規則動詞の過去 | よく使うものから、did の後は原形
+  - past-continuous | 過去進行形 | 途中だった動作と、割り込んだ出来事
+  - wh-questions | 疑問詞の疑問文 | what / where / when / why / how、主語をたずねるとき
+  - going-to-will | 未来の言い方 | be going to、will、予定の現在進行形
+  - possessives | 所有 | 's と of、whose
+  - comparatives | 比較級 | -er と more、than
+  - superlatives | 最上級と as … as | the -est、the most、同じくらい
+  - some-any | some / any / no | 肯定、否定、すすめるとき
+  - much-many | 量の言い方 | much / many / a lot of、few と a few
+  - adverbs-manner | 様子の副詞 | -ly、good と well
+  - conjunctions-basic | and / but / or / so / because | 文をつなぐ、カンマ
+  - gerund-object | 動名詞 | enjoy / finish / avoid の後
+  - infinitive-object | to 不定詞（目的語） | want / decide / plan の後
+  - infinitive-purpose | to 不定詞（目的と形容） | 〜するために、something to read
+  - gerund-vs-infinitive | 動名詞と不定詞で意味が変わる動詞 | stop、remember、try
+  - must-have-to | must / have to | 必要と、しなくてよい、してはいけない
+  - should-may | should / may / might | すすめ、可能性の強さ
+  - present-perfect-1 | 現在完了（経験と完了） | have + 過去分詞、ever / never / already / yet
+  - present-perfect-2 | 現在完了（継続） | for と since、現在完了進行形
+  - perfect-vs-past | 現在完了と過去形 | いつかを言うかどうか
+  - passive | 受け身 | be + 過去分詞、by を付けるとき
+  - relative-who-which | 関係代名詞 | who / which / that、主語になるとき
+  - relative-object | 関係代名詞の省略 | 目的語になるとき
+  - relative-where-when | 関係副詞 | where / when / why
+  - first-conditional | 条件の if | if + 現在形、will
+  - second-conditional | 仮の話の if | if + 過去形、would
+  - that-clauses | that 節 | think / know / say の後、that の省略
+  - indirect-questions | 間接疑問 | 語順が戻る、if / whether
+  - tag-questions | 付加疑問 | 念押しと確かめ、上げ下げの調子
+  - phrasal-verbs | 句動詞 | turn on、look for、代名詞の位置
+  - ing-ed-adjectives | -ing と -ed の形容詞 | boring と bored
+  - verbs-two-objects | 目的語を2つとる動詞 | give / send、to と for
+  - causatives | make / let / have / get | させる、してもらう
+  - perception-verbs | see / hear + 目的語 + 動詞 | 原形と -ing の違い
+  - past-perfect | 過去完了 | 過去より前
+  - used-to | used to と be used to | 昔の習慣、慣れ
+  - reported-speech | 間接話法 | 時制のずれ、told と said
+  - third-conditional | 過去の仮定 | if + had 過去分詞、would have
+  - modals-perfect | 助動詞 + have + 過去分詞 | should have、must have
+  - articles-advanced | 冠詞の使い分け | 総称、固有名詞、無冠詞
+  - relative-nonrestrictive | カンマ付きの関係詞 | 補足の説明、which が文を受ける
+  - participle-phrases | 分詞の句 | 名詞の後ろ、文の頭
+  - it-cleft | 強調の文 | It is … that、What … is
+  - inversion | 倒置 | Never have I、Only then
+  - linking-words | 論のつなぎ | however / therefore / although / despite
+  - hedging | 断定をやわらげる | suggest、appear to、may、likely
+  - nominal-style | 名詞でまとめる文体 | 論文の書き方、動詞に戻して読む
+  - parallelism | 並べるときの形 | and / or でつなぐものをそろえる
+  - collocations | 語の結び付き | make と do、strong と heavy
+  - emphasis-stress | 文の強勢と区切り | 内容語と機能語、焦点
+  - register | かたい文とくだけた文 | 同じことを相手で言い分ける

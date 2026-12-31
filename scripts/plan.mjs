@@ -5,10 +5,13 @@
 //   node scripts/plan.mjs 2026-12-31 --part 2 --tasks python,rust   同じ日に、選んだテーマだけをもう1回分集める
 import { parseArgs } from 'node:util';
 import { addDays, dayStart, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
+import { fromBasics } from '../lib/basics.mjs';
 import { basicCount, readDecks } from '../lib/cards.mjs';
 import { basicsFor } from '../lib/rating-key.mjs';
+import { loadSyllabus, nextUnit, weakLessons } from '../lib/lessons.mjs';
 import { readRatings } from '../lib/ratings.mjs';
-import { STACKS, loadFoundations, loadTasks, readPages, writerModel } from '../lib/stacks.mjs';
+import { ROOT, STACKS, loadFoundations, loadTasks, readPages, writerModel } from '../lib/stacks.mjs';
+import { trackOf } from '../lib/tracks.mjs';
 
 /** 1日に出すトピックの数。曜日が変わっても読む量がそろうように、ここで配分する。 */
 export const DAILY_TOPICS = 7;
@@ -18,11 +21,14 @@ const DIGEST_COST = 1;
 const DEEP_DAYS = [6, 7];
 /** スライドを読む手間を、トピック何件分とみるか */
 const DEEP_COST = 1;
+/** 1回に作る学習カードの組。1問ずつ出典で確かめるので、欲張らない。頼まれた順に、残りは次の回に作る */
+export const STUDY_PER_RUN = 5;
 /** ニュースに割り当てる順。先に並ぶものから1件ずつ配る。 */
 const NEWS = ['llm-news', 'cae-news', 'cv-news', 'minecraft-news'];
 
-export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], model = ['不明'], part = 1, only = null, now = new Date() }) {
+export function planFor(date, { tasks: all, foundations, pages, ratings = [], decks = [], model = ['不明'], part = 1, only = null, now = new Date() }) {
 	const weekday = isoWeekday(date);
+	const tasks = all.filter((t) => !trackOf(t.id)); // 技術のニュース。語学と趣味は下で別に出す
 	const on = (task, day) => task.schedule.type === 'daily' || task.schedule.days.includes(isoWeekday(day));
 	// 過去の日で、毎朝の回のページが無ければ、あとから作るページ。
 	const today = todayJst(now);
@@ -69,10 +75,10 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 		};
 	});
 
-	// 学習カード。印が付いてまだ無いものは作り、あるものは、未知度が上がって足りなくなった基礎の問題を足す。
+	// 学習カード。印が付いてまだ無いものは作り、あるものは、足りない基礎の問題を足す（未知度を上げたとき、基礎から学ぶ分野のとき）。
 	const made = new Map(decks.map((d) => [d.data?.key, d.data]));
-	const study = only || past ? [] : ratings.flatMap((r) => {
-		const [deck, basics] = [made.get(r.key), basicsFor(r)];
+	const wanted = only || past ? [] : [...ratings].sort((a, b) => String(a.changedAt?.study).localeCompare(String(b.changedAt?.study))).flatMap((r) => {
+		const [deck, basics] = [made.get(r.key), basicsFor(r, fromBasics(pages.find((p) => p.id === r.key)?.data, all))];
 		const have = basicCount(deck);
 		if (deck ? basics <= have : !r.study) return [];
 		return [{ key: r.key, title: r.title, comment: r.comment, action: deck ? 'add-basics' : 'new', basics: basics - have }];
@@ -106,6 +112,40 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 	// 件数が回らなかったニュースは、その日は担当にしない。次の担当の日に、前回の続きから見る。
 	const planned = list.filter((t) => t.topics > 0);
 
+	// 語学と趣味。毎朝の回だけで、過去の日と Part 2 では出さない。
+	const extra = (track) => (only || past ? [] : all.filter((t) => trackOf(t.id)?.id === track && on(t, date)));
+	const itemsOf = (task, level) => pages.filter((p) => p.data?.level === level && p.data.task === task.id).sort((a, b) => a.id.localeCompare(b.id));
+	const languages = extra('language').map((task) => {
+		const { code, script, ...rules } = task.language;
+		const lessons = itemsOf(task, 'lesson');
+		const written = lessons.filter((p) => p.data.date === date).length > 0;
+		return {
+			id: task.id,
+			label: task.label,
+			focus: task.focus,
+			...rules,
+			/** null なら、文法は最後まで進んだ。unit: review とし、理解度の低い単元から選ぶ */
+			unit: nextUnit(loadSyllabus(ROOT, task.id), lessons.map((p) => p.data)),
+			number: lessons.length + 1,
+			/** これまでに教えた語。同じ語を新しい単語として出さず、例文ではなるべく使う */
+			known: lessons.flatMap((p) => p.data.lesson.words.map((w) => w.text)),
+			/** 理解度が低かった課。例文で、この語と形をもう一度使う */
+			weak: weakLessons(lessons.map((p) => ({ id: p.id, ...p.data })), ratings).map((l) => ({ title: l.title, unit: l.lesson.unit, words: l.lesson.words.map((w) => w.text) })),
+			alreadyWritten: written,
+		};
+	});
+	const hobbies = extra('hobby').map((task) => ({
+		id: task.id,
+		label: task.label,
+		nature: task.nature,
+		chars: task.chars,
+		focus: task.focus,
+		sources: task.sources,
+		/** これまでに取り上げた話の目印（story.id）。全部 */
+		past: itemsOf(task, 'story').map((p) => p.data.story.id),
+		alreadyWritten: itemsOf(task, 'story').some((p) => p.data.date === date),
+	}));
+
 	return {
 		date,
 		/** 2 以上のときは、テーマの index.md に part として書く */
@@ -124,7 +164,13 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 		deepDive,
 		remainingFoundations: foundations.filter((f) => !used.has(f.id)).length,
 		digests,
-		study,
+		study: wanted.slice(0, STUDY_PER_RUN),
+		/** 次の回に回す、学習カードの依頼の数 */
+		studyLeft: Math.max(wanted.length - STUDY_PER_RUN, 0),
+		/** 語学の課。書き方は collect/prompts/languages.md */
+		languages,
+		/** 趣味の話。書き方は collect/prompts/hobby.md */
+		hobbies,
 		budget: { topics: planned.reduce((n, t) => n + t.topics, 0), charsPerTopic: [600, 900], charsShort: [200, 350], minutes: '12〜16' },
 		recentUrls: recentUrls(pages, date),
 	};
@@ -134,9 +180,9 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 export function usedBefore(pages, words) {
 	const norm = (s) => String(s).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[#?].*$/, '').replace(/\/$/, '');
 	return pages
-		.filter((p) => p.data?.level === 'topic')
+		.filter((p) => ['topic', 'story'].includes(p.data?.level))
 		.filter((p) => {
-			const text = [p.data.title, p.data.summary, p.data.lookback?.id, ...(p.data.tags ?? []), ...(p.data.sources ?? []).map((s) => norm(s.url))].join('\n').toLowerCase();
+			const text = [p.data.title, p.data.summary, p.data.lookback?.id, p.data.story?.id, ...(p.data.tags ?? []), ...(p.data.sources ?? []).map((s) => norm(s.url))].join('\n').toLowerCase();
 			return words.some((w) => text.includes(norm(w)));
 		})
 		.map((p) => ({ id: p.id, title: p.data.title }));

@@ -1,0 +1,54 @@
+# トルコ語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-sounds | 文字と発音 | ı と i、ö ü、c ç ş、前の母音をのばす ğ
+  - vowel-harmony | 母音調和 | 前舌と後舌、円唇、2通りと4通りの接尾辞
+  - greetings | あいさつ | merhaba、nasılsın / nasılsınız
+  - plural | 複数 -ler / -lar | 数詞の後には付けない
+  - predicate-suffix | 「〜です」の人称接尾辞 | -im / -sin / 三人称は無し、-dir
+  - degil | 否定の değil | 名詞文と形容詞文
+  - mi-question | 疑問の mi | 分けて書く、母音調和する
+  - demonstratives | bu / şu / o | 近い、指すもの、遠い
+  - var-yok | var と yok | ある、ない
+  - locative | 位格 -de / -da | 場所、-te / -ta になる子音
+  - buffer-consonants | つなぎの子音 | y / n / s、母音が続くとき
+  - present-continuous | 現在 -iyor | 語幹の母音の変化、人称
+  - present-negative | -iyor の否定と疑問 | gelmiyor、geliyor musun
+  - accusative | 対格 -i | 決まった目的語だけに付く
+  - consonant-softening | 語末の子音の変化 | kitap と kitabı、k と ğ
+  - dative | 与格 -e / -a | 行き先、相手
+  - ablative | 奪格 -den / -dan | 出発点、原因、比べる相手
+  - possessive-suffix | 所有接尾辞 | evim / evin / evi
+  - genitive-possessive | 「AのB」 | Ali'nin evi、両方に印が付く
+  - compound-nouns | 名詞の複合 | çay bardağı、属格の付かない形
+  - have-var | 「持っている」 | 所有接尾辞 + var
+  - numbers | 数 | 1から1000、tane
+  - time | 時刻と曜日 | saat kaç、buçuk、geçiyor / var
+  - past-di | 過去 -di | 見て知っている過去、-ti になる子音
+  - past-nominal | idi の過去 | güzeldi、vardı / yoktu
+  - questions | 疑問詞 | ne / kim / nerede / ne zaman / neden、動詞のすぐ前
+  - adjectives-comparison | 形容詞と比較 | daha / en、-den daha
+  - imperative | 命令と頼み | 語幹、-in、lütfen
+  - optative-let | 〜しよう | -elim / -eyim
+  - future | 未来 -ecek | k が ğ になる
+  - ile | ile と -le | 〜と、〜で
+  - want-istemek | したい | -mek istemek、別の人にしてほしいとき
+  - ability-ebil | できる -ebil | 不可能の -eme
+  - necessity-meli | しなければならない | -meli、lazım、gerek
+  - aorist | 超越形 -ir | 習慣、真理、申し出、否定の -mez
+  - aorist-vs-iyor | -ir と -iyor | 一般のことと、いまのこと
+  - evidential-mis | 伝聞の -miş | 人から聞いたこと、気づき
+  - copula-mis | -(y)miş | 〜だそうだ
+  - conditional | 条件 -se | -irse、eğer
+  - unreal-conditional | 事実でない仮定 | -seydi、-irdi
+  - converb-ip-erek | 〜して | -ip、-erek、-ince
+  - converb-ken-meden | 〜しながら、〜しないで | -ken、-meden
+  - verbal-noun-me | 動名詞 -mek / -me | 主語や目的語になる、所有接尾辞
+  - participle-en | 関係節 1 -en | 主語にかかる
+  - participle-dik | 関係節 2 -dik | 目的語にかかる、所有接尾辞
+  - dik-complements | -dik の従属文 | 〜したこと、〜と言う
+  - passive | 受け身 | -il / -in
+  - causative | 使役 | -dir / -t
+  - reflexive-reciprocal | 再帰と相互 | -in、-iş、kendi / birbiri
+  - reported-speech | 話を伝える | diye、-dığını söyledi
+  - postpositions | 後置詞 | için / gibi / kadar / göre / sonra と格
+  - register | 書き言葉 | -mektedir、-dir、借用語と純トルコ語

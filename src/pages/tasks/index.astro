@@ -4,7 +4,7 @@ import { href, library, tasks } from '../../lib/library';
 const lib = await library();
 const week = ['月', '火', '水', '木', '金', '土', '日'];
 const groups = [...new Set(tasks.map((t) => t.group))];
-const count = (id: string) => lib.topics.filter((t) => t.data.task === id).length;
+const count = (id: string) => lib.itemsFor(id).length;
 ---
 <StarlightPage frontmatter={{ title: '収集テーマ', tableOfContents: false }}>
 	<p>何を、いつ集めるかの一覧です。変えるときは <code>collect/tasks.yaml</code> を直します。「提案」は、依頼に名前が無く、こちらから加えたものです。</p>

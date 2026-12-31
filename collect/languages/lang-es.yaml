@@ -1,0 +1,53 @@
+# スペイン語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-sounds | 文字と発音 | ñ、ll / y、j / g、r と rr、読まない h
+  - stress-accent | 強勢とアクセント記号 | 母音・n・s で終わる語、記号が付く語
+  - greetings-ser | あいさつと ser | soy / eres / es、主語の省略
+  - gender-articles | 名詞の性と冠詞 | -o / -a、el / la / un / una、例外の el día
+  - plural | 複数形 | -s / -es、los / las
+  - adjectives | 形容詞の一致 | 性と数、名詞の後ろ
+  - estar | estar | 場所と一時の状態
+  - ser-vs-estar | ser と estar | 性質と状態、es listo と está listo
+  - hay | hay | 存在を言う、estar との違い
+  - ar-verbs | -ar 動詞の現在 | hablo / hablas / habla
+  - er-ir-verbs | -er / -ir 動詞の現在 | como / vivo
+  - questions | 疑問文 | ¿ ?、qué / quién / dónde / cuándo
+  - negation | 否定 | no の位置、nada / nunca の二重の否定
+  - possessive | 所有形容詞 | mi / tu / su / nuestro
+  - tener | tener の言い方 | 年齢、空腹、tener que
+  - ir-a | ir と ir a + 不定詞 | voy、近い未来
+  - stem-change-e-ie | 語幹母音変化 1 | querer / pensar
+  - stem-change-o-ue | 語幹母音変化 2 | poder / dormir、e が i になる pedir
+  - irregular-yo | yo が不規則な動詞 | hago / pongo / salgo / conozco
+  - saber-conocer | saber と conocer | 知識と面識
+  - gustar | gustar 型の動詞 | me gusta / me gustan
+  - direct-object-pronouns | 直接目的語の代名詞 | lo / la / los / las、人の前の a
+  - indirect-object-pronouns | 間接目的語の代名詞 | le / les、重ねて言う
+  - double-pronouns | 代名詞が2つのとき | se lo、置く位置
+  - reflexive | 再帰動詞 | levantarse、毎日のこと
+  - numbers-time | 数と時刻 | es la una / son las dos、日付
+  - demonstratives | 指示詞 | este / ese / aquel
+  - present-progressive | 現在進行形 | estar + -ando / -iendo
+  - comparatives | 比較 | más / menos … que、mejor / peor、tan … como
+  - preterite-regular | 点過去 1 | -é / -aste / -ó、-í / -iste / -ió
+  - preterite-irregular | 点過去 2 | fui / tuve / hice / estuve
+  - imperfect | 線過去 | -aba / -ía、習慣と背景
+  - preterite-vs-imperfect | 点過去と線過去 | 出来事と状況
+  - present-perfect | 現在完了 | he + -ado / -ido、地域による使い分け
+  - por-para | por と para | 原因・経路と、目的・行き先
+  - imperative-tu | 命令 1 | tú の肯定命令、di / haz / pon / ven
+  - imperative-usted | 命令 2 | usted、否定の命令は接続法
+  - impersonal-se | se の無人称と受け身 | se habla español
+  - future | 未来 | 不定詞 + -é -ás -á、推量
+  - conditional | 過去未来 | -ía、ていねいな頼み
+  - subjunctive-forms | 接続法現在の形 | 母音の入れ替え、yo の形から作る
+  - subjunctive-querer | 接続法 1 | querer que / es importante que
+  - subjunctive-doubt | 接続法 2 | dudar / no creer que、ojalá
+  - subjunctive-cuando | 接続法 3 | cuando / para que / aunque
+  - relative | 関係詞 | que / quien / donde / lo que
+  - past-perfect | 過去完了 | había + 過去分詞
+  - imperfect-subjunctive | 接続法過去 | -ra / -se、quería que
+  - si-clauses | 事実でない仮定 | si tuviera、haría
+  - indirect-speech | 間接話法 | dijo que、時制のずれ
+  - verb-periphrases | 動詞の組み合わせ | acabar de / volver a / seguir -ndo
+  - regional-voseo | 地域の違い | vos、vosotros と ustedes、語彙

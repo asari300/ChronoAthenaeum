@@ -1,13 +1,24 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import TopicCard from '../../components/TopicCard.astro';
+import { loadSyllabus } from '../../../lib/lessons.mjs';
+import { ROOT } from '../../../lib/stacks.mjs';
 import { library, tasks } from '../../lib/library';
 export const getStaticPaths = () => tasks.map((task) => ({ params: { task: task.id }, props: { task } }));
 const { task } = Astro.props;
-const topics = (await library()).topics.filter((t) => t.data.task === task.id);
+const topics = (await library()).itemsFor(task.id);
+/** 語学だけ。文法の順番と、済んだ回数 */
+const syllabus = task.language && loadSyllabus(ROOT, task.id);
+const done = (unit: string) => topics.filter((t) => t.data.lesson?.unit === unit).length;
 ---
 <StarlightPage frontmatter={{ title: task.label, tableOfContents: false }}>
 	<p>{task.focus}</p>
+	{syllabus && (
+		<details>
+			<summary>文法の順番（{syllabus.units.filter((u) => done(u.id) >= syllabus.days).length} / {syllabus.units.length} 単元）</summary>
+			<ol>{syllabus.units.map((u) => <li>{u.title}{done(u.id) >= syllabus.days && '（済）'}: {u.points}</li>)}</ol>
+		</details>
+	)}
 	{topics.length ? (
 		<div class="cs-cards not-content">{topics.map((t) => <TopicCard topic={t} showDate />)}</div>
 	) : (

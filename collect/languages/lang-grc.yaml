@@ -1,0 +1,58 @@
+# 古典ギリシャ語（アッティカ方言）。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet | 文字 | 24の文字、長い母音 η ω、語末の ς
+  - diphthongs-breathings | 二重母音と気息記号 | αι / ει / ου、有気と無気、下に書く ι
+  - accents | アクセント | 高さのアクセント、鋭・重・曲、置ける位置
+  - eimi-present | εἰμί の現在 | 〜である、後ろに寄りかかる語
+  - article-nominative | 定冠詞 | ὁ / ἡ / τό、固有名詞に付くとき
+  - o-declension-masculine | 第2変化 1 | λόγος の主格と対格、数
+  - o-declension-neuter | 第2変化 2 | δῶρον、中性複数の主語と単数の動詞
+  - omega-present-active | -ω 動詞の現在 | λύω、人称語尾、可動の ν
+  - genitive-dative | 属格と与格 | 〜の、〜に、第2変化の全体
+  - prepositions-1 | 前置詞 1 | ἐν + 与格、εἰς + 対格、ἐκ + 属格
+  - a-declension-feminine | 第1変化 1 | τιμή / χώρα、α と η の分かれ方
+  - a-declension-masculine | 第1変化 2 | πολίτης / νεανίας
+  - adjectives-1-2 | 形容詞 | καλός / δίκαιος、一致
+  - attributive-predicative | 属性の位置と述語の位置 | ὁ καλὸς ἀνήρ と καλὸς ὁ ἀνήρ
+  - word-order-particles | 小辞 | μέν … δέ、γάρ / οὖν、2番目に置く
+  - negation | 否定 | οὐ / οὐκ / οὐχ と μή
+  - present-infinitive | 現在不定詞 | -ειν、対格の主語
+  - middle-passive-present | 中動・受動の現在 | λύομαι、意味は能動の動詞
+  - imperfect-active | 未完了過去 | 加音 ἐ-、続いた動作
+  - imperfect-middle | 未完了過去の中動・受動 | ἐλυόμην、加音の伸び
+  - demonstratives | 指示代名詞 | οὗτος / ὅδε / ἐκεῖνος
+  - personal-pronouns | 人称代名詞と αὐτός | ἐγώ / σύ、αὐτός の3つの使い方
+  - future-active | 未来 | -σ-、子音との結び付き
+  - future-middle | 中動の未来 | -σομαι、能動の現在と組になる動詞
+  - first-aorist-active | 第1アオリスト | ἔλυσα、1回の動作
+  - first-aorist-middle | 第1アオリスト中動 | ἐλυσάμην
+  - second-aorist | 第2アオリスト | ἔλιπον / εἶδον / ἦλθον
+  - third-declension-stops | 第3変化 1 | φύλαξ / ἐλπίς、語幹を属格から知る
+  - third-declension-nasals | 第3変化 2 | δαίμων / ῥήτωρ / ἀνήρ
+  - third-declension-neuter | 第3変化 3 | σῶμα / γένος
+  - third-declension-vowel | 第3変化 4 | πόλις / βασιλεύς / ναῦς
+  - questions-tis | 疑問と不定の τίς | τίς と τις、ἆρα
+  - relative-pronoun | 関係代名詞 | ὅς / ἥ / ὅ、先行詞への引き寄せ
+  - participle-present-active | 現在分詞 | λύων / λύουσα / λῦον、同時の動作
+  - participle-middle | 中動・受動の分詞 | λυόμενος
+  - participle-aorist | アオリスト分詞 | λύσας / λιπών、先に起きた動作
+  - genitive-absolute | 独立属格 | 主文と別の主語
+  - contract-verbs-a | 約音動詞 1 | τιμάω
+  - contract-verbs-e-o | 約音動詞 2 | ποιέω / δηλόω
+  - adjectives-third | 第3変化の形容詞 | ἀληθής / εὐδαίμων / πᾶς
+  - comparatives | 比較 | -τερος / -τατος、比べる属格、ἤ
+  - aorist-passive | アオリスト受動 | ἐλύθην、動作主の ὑπό
+  - perfect-active | 完了 | λέλυκα、結果が残る
+  - perfect-middle | 完了の中動・受動 | λέλυμαι
+  - subjunctive | 接続法 | 促し、ἵνα の目的
+  - optative | 希求法 | 願い、ἄν と可能性、過去の目的文
+  - conditionals-1 | 条件文 1 | εἰ + 直説法、ἐάν + 接続法
+  - conditionals-2 | 条件文 2 | 事実に反する仮定、希求法の仮定
+  - indirect-statement | 間接話法 | ὅτι、不定詞、分詞
+  - imperative | 命令法 | 現在とアオリスト、禁止
+  - mi-verbs-didomi | -μι 動詞 1 | δίδωμι / τίθημι
+  - mi-verbs-histemi | -μι 動詞 2 | ἵστημι / δείκνυμι
+  - result-purpose | 結果と目的 | ὥστε、未来分詞
+  - articular-infinitive | 冠詞の付いた不定詞 | τὸ λέγειν
+  - reading-prose | 散文を読む | クセノポンとプラトンの短い文
+  - reading-verse | 韻文を読む | ホメロスの語形、六歩格

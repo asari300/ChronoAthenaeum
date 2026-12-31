@@ -1,0 +1,54 @@
+# フランス語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-sounds | 文字と発音 | 読まない語末の子音、鼻母音、ou / u、é / è / ê
+  - greetings-etre | あいさつと être | je suis / tu es / il est、tu と vous
+  - gender-articles | 名詞の性と冠詞 | un / une、le / la、母音の前の l'
+  - plural | 複数 | des / les、発音されない -s
+  - liaison-elision | リエゾンとエリジオン | les amis、j'ai、つなげない所
+  - er-verbs | -er 動詞の現在 | 発音が同じ形、parler
+  - negation | 否定 | ne … pas、話し言葉で落ちる ne
+  - avoir | avoir | 年齢と体の感覚、il y a
+  - questions | 疑問文 | 調子、est-ce que、倒置
+  - adjectives-agreement | 形容詞の一致 | 女性形と複数形、名詞の後ろに置く
+  - adjectives-before | 名詞の前に来る形容詞 | petit / grand / beau、bel と vieil
+  - possessive | 所有形容詞 | mon / ma / mes、mon amie
+  - demonstrative | 指示形容詞 | ce / cet / cette / ces
+  - aller-futur-proche | aller と近い未来 | aller + 不定詞、行き先の à
+  - contractions | à・de と定冠詞の縮約 | au / aux / du / des
+  - partitive | 部分冠詞 | du / de la、否定の de
+  - ir-verbs | -ir 動詞 | finir 型と partir 型
+  - re-verbs | -re 動詞 | vendre、prendre
+  - faire | faire の言い方 | 天気、運動、家事
+  - pouvoir-vouloir-devoir | 助けの動詞 | できる、したい、しなければならない
+  - numbers | 数 | 70 / 80 / 90 の数え方、1の一致
+  - time-date | 時刻と日付 | il est … heures、le 1er
+  - interrogative-words | 疑問詞 | où / quand / comment / pourquoi / quel
+  - direct-object-pronouns | 直接目的語の代名詞 | le / la / les、動詞の前
+  - indirect-object-pronouns | 間接目的語の代名詞 | lui / leur
+  - pronominal-verbs | 代名動詞 | se lever、毎日のこと
+  - imperative | 命令形 | tu の -s が落ちる、代名詞の位置
+  - passe-compose-avoir | 複合過去 1 | avoir + 過去分詞
+  - passe-compose-etre | 複合過去 2 | être をとる動詞、主語との一致
+  - imparfait | 半過去 | 過去の習慣と背景
+  - pc-vs-imparfait | 複合過去と半過去 | 出来事と状況
+  - y-en | y と en | 場所、数量、à と de の置き換え
+  - comparatives | 比較 | plus / moins / aussi … que、meilleur と mieux
+  - superlatives | 最上級 | le plus、名詞の後ろに置くとき
+  - relative-qui-que | 関係代名詞 1 | qui は主語、que は目的語
+  - relative-ou-dont | 関係代名詞 2 | où、de を含む dont
+  - futur-simple | 単純未来 | 語幹 + -ai -as -a、不規則な語幹
+  - conditionnel-polite | 条件法 1 | je voudrais、ていねいな言い方
+  - si-present | 条件の si 1 | si + 現在、未来
+  - si-imparfait | 条件の si 2 | si + 半過去、条件法
+  - negation-other | いろいろな否定 | ne … plus / jamais / rien / personne / que
+  - gerondif | ジェロンディフ | en + -ant
+  - subjonctif-il-faut | 接続法 1 | il faut que、形の作り方
+  - subjonctif-emotion | 接続法 2 | vouloir / être content que、bien que
+  - passive | 受け身 | être + 過去分詞 + par、on での言い換え
+  - plus-que-parfait | 大過去 | 過去より前
+  - pc-agreement | 過去分詞の一致 | 前に出た直接目的語
+  - indirect-speech | 間接話法 | que、時制のずれ、si と ce que
+  - conditionnel-passe | 条件法過去 | 過去の仮定、後悔
+  - lequel | lequel | 前置詞の後の関係詞、auquel / duquel
+  - passe-simple | 単純過去を読む | 物語の過去、三人称の形
+  - register | かたい文とくだけた文 | on と nous、省略、論文の nous

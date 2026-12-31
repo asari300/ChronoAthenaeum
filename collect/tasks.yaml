@@ -2,6 +2,10 @@
 #   schedule: daily / weekly（days は 月=1 … 日=7）
 #   lookback: 前回の記録が無いときにさかのぼる日数。記録があれば前回の続きから見る。
 #   share: 同じ名前のテーマが同じ日に集まったら、1件だけふつうの長さで書き、残りは短く書く。
+#   id が lang- で始まるものは語学、hobby- で始まるものは趣味（lib/tracks.mjs）。ニュースの7件には数えない。
+#     language: 変種、発音記号の方針、1回の単語と文の数。文法の順番は collect/languages/<id>.yaml
+#     nature: 使える話の性質
+#   basics: true は、学習カードを必ず基礎の問題から始める分野。テーマか小分類に付ける（lib/basics.mjs）。
 #   proposal: true は、依頼文に名前が無く、こちらから提案した項目。
 
 tasks:
@@ -27,12 +31,12 @@ tasks:
     schedule: { type: daily }
     lookback: 14
     sections:
-      - { id: paper, label: Paper }
-      - { id: openfoam, label: OpenFOAM }
+      - { id: paper, label: Paper, basics: true }
+      - { id: openfoam, label: OpenFOAM, basics: true }
       - { id: modelica, label: Modelica }
-      - { id: cfd, label: CFD }
-      - { id: surrogate, label: Surrogate }
-      - { id: around, label: 周辺分野 }
+      - { id: cfd, label: CFD, basics: true }
+      - { id: surrogate, label: Surrogate, basics: true }
+      - { id: around, label: 周辺分野, basics: true }
     focus: >-
       論文、OpenFOAM、Modelica、CFD、サロゲートモデル。周辺分野は、建築設備と空調のシミュレーション、
       FMI/SSP による連成、デジタルツイン、建物エネルギー、同定と制御、GPU 計算、メッシュ生成から選ぶ。
@@ -43,6 +47,7 @@ tasks:
       - 空気調和・衛生工学会、日本機械学会、日本計算工学会の公開情報
   - id: cv-news
     label: CV
+    basics: true
     group: ニュース
     schedule: { type: weekly, days: [1, 3, 5, 7] }
     lookback: 14
@@ -84,8 +89,8 @@ tasks:
     lookback: 1
     sections:
       - { id: it, label: IT }
-      - { id: multiphysics, label: MultiPhysics }
-      - { id: math, label: 数学・論理 }
+      - { id: multiphysics, label: MultiPhysics, basics: true }
+      - { id: math, label: 数学・論理, basics: true }
       - { id: wide, label: 周辺 }
     focus: collect/foundations.yaml の先頭から、まだ取り上げていないものを1つ。現代の何を支えているかまで解説する。
     sources:
@@ -119,6 +124,7 @@ tasks:
     focus: FMI の規格、FMPy、Reference FMUs の更新。
   - id: openfoam
     label: OpenFOAM
+    basics: true
     group: CAE ソフト
     share: software
     schedule: { type: weekly, days: [3] }
@@ -127,6 +133,7 @@ tasks:
     focus: Foundation 版（openfoam.org）と OpenCFD 版（openfoam.com）を区別して書く。
   - id: precice
     label: preCICE
+    basics: true
     group: CAE ソフト
     share: software
     proposal: true
@@ -154,6 +161,7 @@ tasks:
     focus: リリース、計算法の変更、Python 連携。
   - id: su2
     label: SU2
+    basics: true
     group: CAE ソフト
     share: software
     proposal: true
@@ -163,6 +171,7 @@ tasks:
     focus: リリースと、共役熱伝達・随伴法・最適化の変更。
   - id: fenicsx
     label: FEniCSx
+    basics: true
     group: CAE ソフト
     share: software
     proposal: true
@@ -172,6 +181,7 @@ tasks:
     focus: DOLFINx のリリースと Python API の変更。
   - id: elmer
     label: Elmer FEM
+    basics: true
     group: CAE ソフト
     share: software
     proposal: true
@@ -198,6 +208,7 @@ tasks:
     focus: gmsh.info の公式の更新履歴を見る。開発は gitlab.onelab.info。
   - id: physicsnemo
     label: PhysicsNeMo
+    basics: true
     group: CAE ソフト
     share: software
     proposal: true
@@ -295,6 +306,7 @@ tasks:
   # ---- 広く見る分野（週1回） --------------------------------------------
   - id: physical-ai
     label: Physical AI
+    basics: true
     group: 分野
     schedule: { type: weekly, days: [2] }
     lookback: 14
@@ -338,7 +350,124 @@ tasks:
       - JPCERT/CC、JVN、IPA
       - CISA KEV、NVD、GitHub Advisory Database、各製品の公式の告知
 
-# 日次の記録から作るまとめ
+
+  # ---- 語学 ------------------------------------------------------------
+  # 英語は毎日、ほかは週1回。水曜だけ2言語。2つのギリシャ語は同じ日にしない。
+  - id: lang-en
+    label: 英語
+    group: 語学
+    schedule: { type: daily }
+    focus: be 動詞から順に、文法を1つずつ。1つの単元に2日かける。
+    language: { code: en, script: Latin, variety: "アメリカ英語（General American）", ipa: "広い表記 /…/。強勢 ˈ を必ず付ける。", words: 5, sentences: 2 }
+  - id: lang-de
+    label: ドイツ語
+    group: 語学
+    schedule: { type: weekly, days: [1] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: de, script: Latin, variety: "標準ドイツ語（ドイツ）", ipa: "広い表記 /…/。強勢 ˈ と、長い母音の ː を付ける。", words: 6, sentences: 3 }
+  - id: lang-fr
+    label: フランス語
+    group: 語学
+    schedule: { type: weekly, days: [2] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: fr, script: Latin, variety: "標準フランス語（フランス）", ipa: "広い表記 /…/。リエゾンは ‿ でつなぐ。強勢は書かない。", words: 6, sentences: 3 }
+  - id: lang-es
+    label: スペイン語
+    group: 語学
+    schedule: { type: weekly, days: [3] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: es, script: Latin, variety: "スペイン（カスティーリャ）", ipa: "広い表記 /…/。強勢 ˈ を付ける。中南米で違う音は note に書く。", words: 6, sentences: 3 }
+  - id: lang-grc
+    label: 古典ギリシャ語
+    group: 語学
+    schedule: { type: weekly, days: [3] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: grc, script: Greek, variety: "紀元前5世紀のアッティカ方言", ipa: "当時の音の再建 /…/。高さのアクセント（á、à、ǎː、âː）、有気音 ʰ、長さ ː を書く。後の時代や現代語の読みは使わない。", words: 6, sentences: 3 }
+  - id: lang-ru
+    label: ロシア語
+    group: 語学
+    schedule: { type: weekly, days: [4] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: ru, script: Cyrillic, variety: "標準ロシア語（モスクワ）", ipa: "狭い表記 […]。強勢 ˈ、軟音 ʲ、母音の弱まり（ɐ、ə、ɪ）を書く。", words: 6, sentences: 3 }
+  - id: lang-tr
+    label: トルコ語
+    group: 語学
+    schedule: { type: weekly, days: [5] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: tr, script: Latin, variety: "標準トルコ語（イスタンブール）", ipa: "広い表記 /…/。強勢が語末でないときは ˈ を付ける。", words: 6, sentences: 3 }
+  - id: lang-el
+    label: 現代ギリシャ語
+    group: 語学
+    schedule: { type: weekly, days: [6] }
+    focus: 文字と発音から順に、基本の文法を1回に1つ。前の課の語を使いながら進む。
+    language: { code: el, script: Greek, variety: "標準現代ギリシャ語", ipa: "広い表記 /…/。強勢 ˈ は、綴りのアクセント記号の位置。", words: 6, sentences: 3 }
+  - id: lang-ja
+    label: 日本語（難しめ）
+    group: 語学
+    schedule: { type: weekly, days: [7] }
+    focus: 読み誤りや取り違えの多い語、硬い漢語、文語の名残、随筆や古典の短い文。意味、読み、使いどころ、似た語との違いまで。
+    language: { code: ja, script: Japanese, variety: "標準語（東京）", ipa: "狭い表記 […]。高低アクセントは note に型で書く。", words: 6, sentences: 3 }
+
+  # ---- 趣味 ------------------------------------------------------------
+  # SCP は毎日、ほかは週1回。2言語の水曜は SCP だけにする。1つの話で1つの記事。
+  - id: hobby-scp
+    label: SCP
+    group: 趣味
+    schedule: { type: daily }
+    nature: [fiction]
+    chars: [400, 600]
+    focus: SCP 財団の報告書や Tale を1日1つ。番号の若い有名なものだけでなく、日本支部、評価の高い近年のもの、形式に工夫のあるものを混ぜる。
+    sources: [SCP 財団の本家（scp-wiki.wikidot.com）、日本支部（scp-jp.wikidot.com）]
+  - id: hobby-japanese-myth
+    label: 日本神話
+    group: 趣味
+    schedule: { type: weekly, days: [1] }
+    nature: [myth]
+    chars: [700, 1000]
+    focus: 古事記、日本書紀、風土記の話を1つずつ。例えば、八俣の大蛇を討つ話で1記事。
+    sources: [古事記と日本書紀の本文、國學院大學の古事記データベース、論文]
+  - id: hobby-backrooms
+    label: バックルーム
+    group: 趣味
+    schedule: { type: weekly, days: [2] }
+    nature: [fiction, netlore]
+    chars: [700, 1000]
+    focus: 階層（Level）、存在（Entity）、現象を1つずつ。成り立ちや、元の写真をめぐる調べものも扱う。
+    sources: [Backrooms Wiki（backrooms-wiki.wikidot.com）、Backrooms の Fandom、成り立ちを扱う記事]
+  - id: hobby-greek-myth
+    label: ギリシャ神話
+    group: 趣味
+    schedule: { type: weekly, days: [4] }
+    nature: [myth]
+    chars: [700, 1000]
+    focus: 1つの出来事を1つずつ。例えば、ケイローンの死で1記事。
+    sources: [アポロドーロス、ヘーシオドス、ホメーロス、オウィディウスなどの本文、Theoi Project、Perseus]
+  - id: hobby-norse-myth
+    label: 北欧神話
+    group: 趣味
+    schedule: { type: weekly, days: [5] }
+    nature: [myth]
+    chars: [700, 1000]
+    focus: 1つの出来事を1つずつ。例えば、バルドルの死で1記事。
+    sources: [詩のエッダ、散文のエッダ、サガの本文]
+  - id: hobby-netlore
+    label: ネットロア
+    group: 趣味
+    schedule: { type: weekly, days: [6] }
+    nature: [netlore, fiction]
+    chars: [700, 1000]
+    focus: インターネットで生まれ、広まった怪談や噂を1つずつ。最初の書き込み、広まり方、分かっている真相。
+    sources: [最初の書き込みの記録、研究や報道、百科事典の項目]
+  - id: hobby-folklore
+    label: 民間伝承
+    group: 趣味
+    schedule: { type: weekly, days: [7] }
+    nature: [folklore]
+    chars: [700, 1000]
+    focus: 日本と世界の妖怪、昔話、伝説、まじない、行事を1つずつ。土地と時代をまたいで選ぶ。
+    sources: [国際日本文化研究センターの怪異・妖怪伝承データベース、昔話集、民俗学の論文]
+
+# 日次の記録から作るまとめ（技術のニュースだけ）
 digests:
   weekly: { days: [1] }       # 月曜の朝に、前の週（月〜日）
   monthly: { day: 1 }         # 1日の朝に、前の月

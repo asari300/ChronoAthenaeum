@@ -1,0 +1,54 @@
+# ドイツ語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-sounds | 文字と発音 | ä ö ü ß、ei / ie / eu、語末の b d g、ch の2つの音
+  - greetings-sein | あいさつと sein | ich bin / du bist / er ist、Sie の敬称
+  - regular-verbs | 規則動詞の現在 | 語幹 + -e -st -t -en、-t で終わる語幹
+  - gender-articles | 名詞の性と定冠詞 | der / die / das、名詞は大文字で始める
+  - indefinite-kein | ein と kein | 不定冠詞、名詞の否定
+  - haben-accusative | haben と4格 | den / einen、男性だけが変わる
+  - word-order-v2 | 動詞は2番目 | 主語以外を文頭に置いたとき
+  - questions | 疑問文 | 決定疑問の語順、wer / was / wo / wann / warum
+  - plural | 名詞の複数形 | -e / -er / -(e)n / -s、変母音、複数の die
+  - nicht | nicht の位置 | 文の否定と語の否定
+  - stem-change | 語幹の母音が変わる動詞 | fahren / sehen / essen の du と er
+  - possessive | 所有冠詞 | mein / dein / sein / ihr / unser
+  - modal-koennen-muessen | 話法の助動詞 1 | können / müssen、不定形は文末
+  - modal-wollen-duerfen | 話法の助動詞 2 | wollen / dürfen / sollen / möchte
+  - separable-verbs | 分離動詞 | aufstehen、前つづりは文末へ
+  - dative-object | 3格 | dem / der / den + n、geben / helfen
+  - personal-pronouns-cases | 人称代名詞の3格と4格 | mich / mir、代名詞が並ぶ順
+  - prepositions-dative | 3格の前置詞 | aus / bei / mit / nach / von / zu
+  - prepositions-accusative | 4格の前置詞 | durch / für / gegen / ohne / um
+  - two-way-prepositions | 3・4格の前置詞 | in / an / auf、場所は3格で方向は4格
+  - time-expressions | 時刻と日付 | um / am / im、halb の数え方
+  - numbers | 数 | 21 は einundzwanzig、序数
+  - imperative | 命令形 | du / ihr / Sie、bitte
+  - perfect-haben | 現在完了 1 | haben + ge-…-t
+  - perfect-sein | 現在完了 2 | 移動と変化は sein、不規則な過去分詞
+  - perfect-separable | 分離・非分離動詞の過去分詞 | aufgestanden、be- / ver- には ge- が付かない
+  - preterite-sein-haben | sein・haben・助動詞の過去 | war / hatte / konnte
+  - conjunctions-coordinating | 並列の接続詞 | und / aber / oder / denn、語順は変わらない
+  - subordinate-weil-dass | 従属の接続詞 | weil / dass / wenn、動詞は文末
+  - adjective-predicate-comparison | 形容詞の比較 | -er / am -sten、als と wie
+  - adjective-after-definite | 定冠詞の後の形容詞 | -e と -en
+  - adjective-after-indefinite | 不定冠詞の後の形容詞 | ein guter / ein gutes / eine gute
+  - reflexive | 再帰動詞 | sich freuen、mich と mir
+  - future-werden | werden の未来と推量 | werden + 不定形
+  - genitive | 2格 | des / der、-s と -es、von での言い換え
+  - relative-clauses | 関係代名詞 | der / die / das、格は節の中の役で決まる
+  - indirect-questions | 間接疑問 | ob、疑問詞、動詞は文末
+  - infinitive-zu | zu 不定詞 | um … zu、分離動詞の zu の位置
+  - preterite-regular | 過去基本形 | 書き言葉の過去、-te と不規則
+  - passive-present | 受動態 | werden + 過去分詞、von
+  - passive-state | 状態受動 | sein + 過去分詞
+  - konjunktiv2-polite | 接続法第2式 1 | würde / könnte、ていねいな頼み
+  - konjunktiv2-unreal | 接続法第2式 2 | 事実でないこと、wäre / hätte
+  - da-wo-compounds | da(r)- と wo(r)- | darauf、worüber
+  - verbs-with-prepositions | 前置詞と結び付く動詞 | warten auf、denken an
+  - weak-nouns | 男性弱変化名詞 | der Student、den Studenten
+  - als-wenn-nachdem | 時の接続詞 | als と wenn、nachdem と過去完了
+  - obwohl-trotzdem | 譲歩 | obwohl と trotzdem の語順の違い
+  - participles-adjective | 分詞の形容詞 | der kochende、das gekochte
+  - konjunktiv1 | 接続法第1式 | 新聞の間接話法 sei / habe
+  - extended-attribute | 冠飾句 | 冠詞と名詞の間が長い文の読み方
+  - word-formation | 複合語と派生 | 最後の語が性を決める、-ung / -heit

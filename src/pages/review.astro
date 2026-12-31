@@ -1,0 +1,26 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+import { decks, tasks } from '../lib/library';
+const list = decks();
+const languages = tasks.filter((t) => t.language && list.some((d) => d.key.split('/')[1] === t.id));
+---
+<StarlightPage frontmatter={{ title: '今日の復習', tableOfContents: false }}>
+	<p>一度解いたカードのうち、今日が出す日のものを、20問ずつまとめて出します。まだ解いていないカードは、それぞれの課や学習カードのページから始めます。</p>
+	<cs-review class="not-content">
+		<div class="cs-pick" role="group" aria-label="復習する範囲">
+			<button type="button" data-only="" aria-pressed="true">全部 <b></b></button>
+			{languages.map((t) => <button type="button" data-only={t.id} aria-pressed="false">{t.label} <b></b></button>)}
+			{list.some((d) => !d.group) && languages.length > 0 && <button type="button" data-only="topics" aria-pressed="false">技術など <b></b></button>}
+		</div>
+		<p class="cs-meta"><span class="cs-count" role="status"></span></p>
+		<div class="cs-questions"></div>
+		<div class="cs-done" hidden>
+			<p></p>
+			<p class="cs-saved cs-note" role="status"></p>
+			<button type="button" class="cs-again">次の20問</button>
+		</div>
+	</cs-review>
+</StarlightPage>
+<script>
+	import '../scripts/quiz';
+</script>

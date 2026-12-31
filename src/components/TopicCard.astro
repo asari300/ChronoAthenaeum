@@ -1,5 +1,6 @@
 ---
 import { eventDate, href, sectionOf, shortDate, taskOf, type Doc } from '../lib/library';
+import { NATURE } from '../../lib/tracks.mjs';
 import { OPENNESS, countryName, topicCountries } from '../../lib/origin.mjs';
 import Impact from './Impact.astro';
 import Rating from './Rating.astro';
@@ -12,15 +13,20 @@ const { data } = topic;
 		{data.lookback && <span class="cs-back">過去の出来事 {eventDate(data.lookback.date)}</span>}
 		{showDate && <span>{shortDate(data.date!)}</span>}
 		{showTask && <span>{taskOf(data.task)?.label}</span>}
+		{data.lesson && <span>第{data.lesson.number}課</span>}
+		{data.lesson && <span>単語 {data.lesson.words.length}、文 {data.lesson.sentences.length}</span>}
+		{data.story && <span class="cs-back">{NATURE[data.story.nature].label}</span>}
 		{sectionOf(data.task, data.section) && <span>{sectionOf(data.task, data.section)}</span>}
 		<Impact value={data.impact} />
-		<span>{topicCountries(data.sources).map(countryName).join('・')}</span>
+		{data.level === 'topic' && <span>{topicCountries(data.sources).map(countryName).join('・')}</span>}
 		{data.openness && <span>{OPENNESS[data.openness]}</span>}
 	</p>
 	<h3><a href={href(topic.id)}>{data.title}</a></h3>
 	<p class="cs-summary">{data.summary}</p>
 	<div class="cs-card-foot">
 		<Rating key_={topic.id} title={data.title} impact={data.impact} />
-		<a class="cs-origin" href={href(`${topic.id}/origin`)}>原文<span class="sr-only">: {data.title}</span></a>
+		{data.lesson
+			? <a class="cs-origin" href={href(`study/${topic.id}`)}>問題を解く<span class="sr-only">: {data.title}</span></a>
+			: <a class="cs-origin" href={href(`${topic.id}/origin`)}>原文<span class="sr-only">: {data.title}</span></a>}
 	</div>
 </article>

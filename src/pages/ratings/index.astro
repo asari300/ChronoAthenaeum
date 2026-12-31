@@ -1,10 +1,10 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import TopicCard from '../../components/TopicCard.astro';
-import { AXES, starsOf } from '../../../lib/rating-key.mjs';
+import { axesOf, mainOf, starsOf } from '../../../lib/rating-key.mjs';
 import { href, library, ratings } from '../../lib/library';
 const lib = await library();
-const list = (await ratings()).filter((r) => AXES.some((x) => starsOf(r, x.id)) || r.comment).sort((a, b) => starsOf(b) - starsOf(a) || b.updatedAt.localeCompare(a.updatedAt));
+const list = (await ratings()).filter((r) => axesOf(r.key).some((x) => starsOf(r, x.id)) || r.comment).sort((a, b) => starsOf(b, mainOf(b.key)) - starsOf(a, mainOf(a.key)) || b.updatedAt.localeCompare(a.updatedAt));
 const rated = new Set(list.filter((r) => starsOf(r)).map((r) => r.key));
 const unrated = lib.topics.filter((t) => !rated.has(t.id) && !lib.backfilled.has(t.data.date!)).slice(0, 12);
 ---
@@ -14,13 +14,13 @@ const unrated = lib.topics.filter((t) => !rated.has(t.id) && !lib.backfilled.has
 		<ul>{lib.ratingWeeks.map((d) => <li><a href={href(d.id)}>{d.data.title}</a>: {d.data.summary}</li>)}</ul>
 	)}
 	{list.length > 0 && (
-		<h2>採点したもの（関心度の高い順）</h2>
+		<h2>採点したもの（関心度の高い順。語学は理解度）</h2>
 		<ul class="cs-days">
 			{list.map((r) => (
 				<li>
 					<a href={href(r.key)}>{r.title}</a>
 					<span>
-						{AXES.filter((x) => starsOf(r, x.id)).map((x) => (
+						{axesOf(r.key).filter((x) => starsOf(r, x.id)).map((x) => (
 							<span class="cs-axis-given">{x.label} <b class="cs-given" aria-label={`☆${starsOf(r, x.id)}`}>{'★'.repeat(starsOf(r, x.id))}</b></span>
 						))}
 						{r.comment}

@@ -1,0 +1,54 @@
+# 現代ギリシャ語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-1 | 文字 1 | 大文字と小文字、アクセント記号
+  - alphabet-2 | 文字 2 | /i/ と読む η ι υ ει οι、ου、αι
+  - consonant-pairs | 子音の組 | μπ / ντ / γκ / τσ / τζ、αυ と ευ
+  - greetings-eimai | あいさつと είμαι | είμαι / είσαι / είναι、主語の省略
+  - gender-articles | 名詞の性と定冠詞 | ο / η / το、語尾で見分ける
+  - indefinite | 不定冠詞 | ένας / μία / ένα
+  - verbs-a | A型動詞の現在 | -ω / -εις / -ει、κάνω
+  - negation | 否定 | δεν と μην、落ちる -ν
+  - questions | 疑問文 | 記号の ;、τι / πού / πότε / γιατί
+  - echo | έχω | 持つ、ある（υπάρχει）
+  - accusative-masculine | 対格（男性） | τον、-ς が落ちる
+  - accusative-feminine-neuter | 対格（女性と中性） | την / το、語末の -ν
+  - se-apo | 前置詞 σε と από | στον / στην / στο、行き先と出発点
+  - adjectives | 形容詞の一致 | -ος / -η / -ο、置く位置
+  - plural-nominative | 複数の主格 | οι / τα、-οι / -ες / -α
+  - plural-accusative | 複数の対格 | τους / τις / τα
+  - verbs-b | B型動詞 | μιλάω、-άς / -άει
+  - possessive | 所有の代名詞 | μου / σου / του、名詞の後ろ、アクセントの追加
+  - genitive-singular | 属格 | του / της、〜の
+  - numbers | 数 | 1・3・4の性、値段
+  - time-date | 時刻と日付 | στις、曜日、月は属格
+  - demonstratives | 指示詞 | αυτός / εκείνος + 冠詞
+  - object-pronouns-direct | 目的語の代名詞 1 | τον / την / το、動詞の前
+  - object-pronouns-indirect | 目的語の代名詞 2 | μου δίνει、並ぶ順
+  - mou-aresei | μου αρέσει | 好き、主語になるもの
+  - na-subjunctive | να の文 | θέλω να、不定詞が無い
+  - simple-stem | 動詞の2つの語幹 | 続く動作と、1回の動作
+  - prepei-mporo | πρέπει と μπορώ | しなければならない、できる
+  - future-simple | 未来 1 | θα + 1回の語幹
+  - future-continuous | 未来 2 | θα + 現在の語幹
+  - aorist-regular | アオリスト 1 | -σα、έ- の付くとき
+  - aorist-irregular | アオリスト 2 | πήγα / είδα / είπα / ήρθα
+  - imperfect | 未完了過去 | 習慣と途中の動作
+  - aorist-vs-imperfect | アオリストと未完了過去 | 出来事と状況
+  - was-itan | ήμουν | 過去の状態、είχα
+  - imperative | 命令形 | -ε / -τε、μην + να の形
+  - comparatives | 比較 | πιο … από、-ότερος
+  - superlatives | 最上級 | ο πιο、πολύ と κάθε
+  - passive-verbs-present | -μαι の動詞 | έρχομαι / λέγομαι、能動の意味のもの
+  - passive-verbs-past | -μαι の動詞の過去 | -θηκα、σηκώθηκα
+  - perfect | 完了 | έχω + -ει、過去形との違い
+  - relative-pou | 関係の που | どの名詞にも使える、πού との違い
+  - relative-opoios | ο οποίος | 書き言葉、格を示す
+  - conditionals-real | 条件 1 | αν + 現在 / 未来
+  - conditionals-unreal | 条件 2 | αν + 過去、θα + 過去
+  - oti-pos | ότι / πως | 〜ということ、伝聞
+  - conjunctions-time | 時の接続詞 | όταν / ενώ / αφού / πριν
+  - genitive-plural | 複数の属格 | -ων、アクセントの移動
+  - diminutives | 指小の形 | -άκι / -ούλα、親しみ
+  - learned-forms | 古い形の名残 | εν τάξει、-εως、書き言葉の語彙
+  - verbal-adverb | -οντας | 〜しながら
+  - ancient-links | 古典語とのつながり | 同じ綴りで音と意味が変わった語

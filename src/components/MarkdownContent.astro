@@ -3,10 +3,12 @@
 import '@astrojs/starlight/style/markdown.css';
 import { readDeep } from '../../lib/deep.mjs';
 import { STACKS } from '../../lib/stacks.mjs';
+import { ITEM_LEVELS, TRACKS } from '../../lib/tracks.mjs';
 import { countryName } from '../../lib/origin.mjs';
 import { href, library } from '../lib/library';
 import DayOverview from './DayOverview.astro';
 import DayStatus from './DayStatus.astro';
+import Lesson from './Lesson.astro';
 import Stats from './Stats.astro';
 import Rating from './Rating.astro';
 import TopicCard from './TopicCard.astro';
@@ -15,6 +17,9 @@ const { entry, id } = Astro.locals.starlightRoute;
 const { data } = entry;
 const { level, original } = data;
 const lib = await library();
+const item = ITEM_LEVELS.includes(level ?? '');
+/** 趣味の話の元の作品。作者と利用条件を、記事の中にも出す */
+const work = level === 'story' ? lib.byId.get(`${id}/origin`)?.data.original : undefined;
 const deep = level === 'topic' ? readDeep(STACKS).find((d) => d.key === id && !d.error) : undefined;
 const topics = level === 'task' ? lib.topicsOf(id) : [];
 const countries = original && lib.byId.get(id.replace(/\/origin$/, ''))?.data.sources.find((s) => s.url === original.url)?.countries;
@@ -50,6 +55,7 @@ if ((level === 'weekly' || level === 'monthly') && data.period) {
 	</a>
 )}
 <div class="sl-markdown-content"><slot /></div>
+{level === 'lesson' && <Lesson doc={entry} />}
 {level === 'day' && <DayOverview date={data.date!} />}
 {topics.length > 0 && (
 	<section class="cs-task not-content" aria-labelledby="cs-topics">
@@ -57,18 +63,19 @@ if ((level === 'weekly' || level === 'monthly') && data.period) {
 		<div class="cs-cards">{topics.map((t) => <TopicCard topic={t} />)}</div>
 	</section>
 )}
-{(level === 'weekly' || level === 'monthly' || level === 'ratings') && data.period && <Stats from={data.period.from} to={data.period.to} />}
+{(level === 'weekly' || level === 'monthly' || level === 'ratings') && data.period && [undefined, ...TRACKS].map((t) => <Stats from={data.period!.from} to={data.period!.to} track={t} />)}
 {ranked.length > 0 && (
 	<section class="cs-task not-content" aria-labelledby="cs-ranked">
 		<header><h2 id="cs-ranked">期間中の主なトピック</h2></header>
 		<div class="cs-cards">{ranked.map((t) => <TopicCard topic={t} showTask showDate />)}</div>
 	</section>
 )}
-{level === 'topic' && <div class="not-content"><Rating key_={id} title={data.title} impact={data.impact} mode="full" /></div>}
-{level === 'topic' && (
+{item && <div class="not-content"><Rating key_={id} title={data.title} impact={data.impact} mode="full" /></div>}
+{item && (
 	<section class="cs-sources not-content" aria-labelledby="cs-sources">
 		<h2 id="cs-sources">出典</h2>
-		<p><a class="cs-origin" href={href(`${id}/origin`)}>原文の情報と読みどころ</a></p>
+		{work && <p class="cs-note">元にした作品: <a href={work.url} rel="noopener noreferrer">{work.title}</a>{work.authors && `、作者 ${work.authors}`}、利用条件 {work.licenseUrl ? <a href={work.licenseUrl} rel="noopener noreferrer">{work.license}</a> : work.license}。この記事は、自分の言葉で書いた紹介です。</p>}
+		{level !== 'lesson' && <p><a class="cs-origin" href={href(`${id}/origin`)}>原文の情報と読みどころ</a></p>}
 		<ol>
 			{data.sources.map((s) => (
 				<li>

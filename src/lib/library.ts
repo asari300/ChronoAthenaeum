@@ -4,8 +4,10 @@ import { backfilledDays } from '../../lib/backfill.mjs';
 import { labelDate } from '../../lib/dates.mjs';
 import { readDecks } from '../../lib/cards.mjs';
 import { readRatings } from '../../lib/ratings.mjs';
-import { readingChars } from '../../lib/reading.mjs';
-import { STACKS, loadTasks } from '../../lib/stacks.mjs';
+import { lessonDecks } from '../../lib/lessons.mjs';
+import { groupId, readingMinutes } from '../../lib/reading.mjs';
+import { STACKS, loadTasks, readPages } from '../../lib/stacks.mjs';
+import { ITEM_LEVELS, TRACKS } from '../../lib/tracks.mjs';
 
 export type Doc = CollectionEntry<'docs'>;
 export type Task = {
@@ -17,6 +19,7 @@ export type Task = {
 	focus: string;
 	schedule: { type: 'daily' | 'weekly'; days?: number[] };
 	sections?: { id: string; label: string }[];
+	language?: { code: string; variety: string };
 };
 
 export const tasks: Task[] = loadTasks();
@@ -43,16 +46,20 @@ async function build() {
 		weekly: at('weekly').sort(newest),
 		monthly: at('monthly').sort(newest),
 		ratingWeeks: at('ratings').sort(newest),
+		/** 技術の記事だけ。語学と趣味は入らない */
 		topics: at('topic').sort(
 			(a, b) => b.data.date!.localeCompare(a.data.date!) || (b.data.impact ?? 0) - (a.data.impact ?? 0),
 		),
+		lessons: at('lesson').sort(newest),
+		stories: at('story').sort(newest),
+		itemsFor: (task: string) => docs.filter((d) => ITEM_LEVELS.includes(d.data.level!) && d.data.task === task).sort(newest),
 		tasksOf: (date: string) =>
 			at('task')
 				.filter((d) => d.data.date === date)
 				.sort((a, b) => (order.get(a.data.task!) ?? 99) - (order.get(b.data.task!) ?? 99)),
 		topicsOf: (taskPage: string) =>
-			at('topic')
-				.filter((d) => d.id.startsWith(`${taskPage}/`))
+			docs
+				.filter((d) => ITEM_LEVELS.includes(d.data.level!) && d.id.startsWith(`${taskPage}/`))
 				.sort((a, b) => (b.data.impact ?? 0) - (a.data.impact ?? 0) || a.id.localeCompare(b.id)),
 	};
 }
@@ -80,24 +87,39 @@ export type Deck = {
 	field: string;
 	source: string;
 	created: string;
-	cards: { id: string; level?: 'basic' | 'main' }[];
+	/** 語学の課だけ。言語の名前 */
+	group?: string;
+	cards: { id: string; level?: 'basic' | 'main'; rank?: number }[];
 };
+let deckCache: Deck[] | undefined;
+/** 学習カードと、語学の課から作ったカード。 */
 export const decks = (): Deck[] =>
-	readDecks(STACKS)
+	(import.meta.env.DEV ? undefined : deckCache) ??
+	(deckCache = [...readDecks(STACKS), ...lessonDecks(readPages(), tasks)]
 		.map((d) => d.data as Deck)
-		.sort((a, b) => b.created.localeCompare(a.created));
+		.sort((a, b) => b.created.localeCompare(a.created)));
 
-/** その日のテーマを、回（Part）ごとに分ける。 */
-export async function partsOf(date: string) {
-	const list = (await library()).tasksOf(date);
-	return [...new Set(list.map((t) => t.data.part ?? 1))].sort().map((part) => ({ part, tasks: list.filter((t) => (t.data.part ?? 1) === part) }));
-}
+/** 埋め込むときに要るものだけにした採点。コメントは入れない。 */
+export const slim = (r?: Rating) => r && { key: r.key, title: '', stars: r.stars, changedAt: { ...r.changedAt, comment: undefined }, updatedAt: r.updatedAt, comment: '', study: r.study };
 
-/** その回を全部読むのにかかる、おおよその分数（原文のページは含めない）。 */
-export async function minutesFor(date: string, part = 1) {
+/** 日のページのまとまり。技術のニュース、同じ日に足した Part 2、語学、趣味の順。分数には、原文のページを含めない。 */
+export async function groupsOf(date: string) {
 	const lib = await library();
-	const pages = [part === 1 ? lib.byId.get(date) : undefined, ...lib.tasksOf(date).filter((t) => (t.data.part ?? 1) === part).flatMap((t) => [t, ...lib.topicsOf(t.id)])];
-	return Math.max(1, Math.round(pages.reduce((n, p) => n + readingChars(p?.body ?? ''), 0) / 500));
+	const list = lib.tasksOf(date);
+	const idOf = (t: Doc) => groupId(t.data.task, t.data.part);
+	const rank = (id: string) => (id === 'news' ? 0 : id.startsWith('part-') ? Number(id.slice(5)) : 10 + TRACKS.findIndex((t) => t.id === id));
+	return [...new Set(['news', ...list.map(idOf)])]
+		.sort((a, b) => rank(a) - rank(b))
+		.map((id) => {
+			const own = list.filter((t) => idOf(t) === id);
+			const pages = [id === 'news' ? lib.byId.get(date) : undefined, ...own.flatMap((t) => [t, ...lib.topicsOf(t.id)])].filter((p) => !!p);
+			return {
+				id,
+				label: id === 'news' ? '' : (TRACKS.find((t) => t.id === id)?.label ?? `Part ${id.slice(5)}`),
+				tasks: own,
+				minutes: Math.max(1, Math.round(readingMinutes(pages))),
+			};
+		});
 }
 
 /** 過去の出来事の日付。分かるところまでを出す。 */

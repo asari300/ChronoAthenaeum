@@ -1,0 +1,54 @@
+# ロシア語。1行が1つの単元で「id | 題 | 要点」。上から順に、1回に1つ進む。
+units:
+  - alphabet-1 | 文字 1 | ラテン文字と同じ形の文字、形は同じで音が違う В Н Р С У Х
+  - alphabet-2 | 文字 2 | 新しい形の文字、Ж Ш Щ Ц Ч Ы
+  - stress-reduction | アクセントと母音の弱まり | 強勢の無い о と е の読み
+  - soft-hard | 硬い子音と軟らかい子音 | ь、я ё ю е の前、有声と無声の入れ替わり
+  - greetings-zero-copula | あいさつと「〜です」 | 現在の быть を言わない、это
+  - personal-pronouns | 人称代名詞 | я / ты / вы、敬称の вы
+  - noun-gender | 名詞の性 | 語尾で見分ける、-ь の語
+  - possessive | 所有代名詞 | мой / моя / моё、его と её は変わらない
+  - verbs-first | 第1変化の動詞 | читать、-ю -ешь -ет
+  - verbs-second | 第2変化の動詞 | говорить、-ю -ишь -ит、子音の交替
+  - questions | 疑問文 | 調子だけの疑問、кто / что / где / когда
+  - prepositional-place | 前置格（場所） | в / на、語尾 -е
+  - prepositional-about | 前置格（〜について） | о / об、-ии
+  - accusative-inanimate | 対格（物） | -а が -у に、男性と中性はそのまま
+  - accusative-animate | 対格（人と動物） | 男性は -а / -я
+  - plural-nouns | 名詞の複数 | -ы / -и / -а、つづりの規則
+  - adjectives | 形容詞 | -ый / -ая / -ое / -ые、какой
+  - est-u-menya | 持っている | у меня есть、生格の代名詞
+  - genitive-negation | 生格（無いもの） | нет + 生格、-а / -ы
+  - genitive-possession | 生格（〜の） | 名詞が2つ並ぶ、из / от / без
+  - numbers-genitive | 数と生格 | 2〜4は単数生格、5からは複数生格
+  - genitive-plural | 複数生格 | -ов / -ей / 語尾なし、много
+  - past-tense | 過去形 | -л / -ла / -ло / -ли、性で変わる
+  - motion-idti-ekhat | 移動の動詞 1 | идти / ехать、行き先は対格
+  - motion-khodit | 移動の動詞 2 | ходить / ездить、くり返しと往復
+  - aspect-intro | 体 1 | 不完了体と完了体、組で覚える
+  - aspect-past | 体 2 | 過去での使い分け、過程と結果
+  - future | 未来 | буду + 不完了体、完了体の現在形
+  - dative-recipient | 与格 1 | 〜に、давать / помогать
+  - dative-impersonal | 与格 2 | мне холодно、нравиться、年齢
+  - modal-words | できる、必要、してはいけない | можно / нужно / нельзя、мочь
+  - instrumental-with | 造格 1 | с + 造格、-ом / -ой
+  - instrumental-tool | 造格 2 | 道具、быть / стать + 造格、работать
+  - time-expressions | 時の言い方 | 曜日は в + 対格、月は в + 前置格、時刻
+  - reflexive-verbs | -ся 動詞 | 相互、受け身、учиться
+  - imperative | 命令形 | -и / -й、体の選び方
+  - adjective-cases | 形容詞の格変化 | 生格 -ого の読み、前置格 -ом
+  - pronoun-cases | 代名詞の格 | меня / мне / мной、него の н
+  - comparatives | 比較 | -ее / более、чем と生格
+  - superlatives | 最上級 | самый、-ейший
+  - kotoryi | 関係代名詞 который | 性・数は先行詞、格は節の中で決まる
+  - conjunctions-chto-chtoby | что と чтобы | 事実と、願い・目的
+  - conditional-by | 仮定の бы | если бы、過去形を使う
+  - prefixed-motion | 接頭辞の付いた移動の動詞 | прийти / уйти / войти / выйти
+  - svoy | свой と себя | 主語自身を指す
+  - negative-pronouns | 否定の代名詞 | никто не、нечего
+  - short-adjectives | 短語尾の形容詞 | рад / должен / нужен
+  - participles-active | 能動の形動詞 | -щий / -вший、который で言い換える
+  - participles-passive | 受動の形動詞 | -нный / -тый、был построен
+  - verbal-adverbs | 副動詞 | -я / -в、主語は同じ
+  - numbers-declension | 数の格変化 | двух / двум、年の言い方
+  - word-formation | 語のでき方 | 接頭辞と接尾辞、-ость / -ние

@@ -1,5 +1,6 @@
 ---
 import { eventDate, href, labelDate, library, sectionOf, taskOf } from '../lib/library';
+import { ITEM_LEVELS, NATURE } from '../../lib/tracks.mjs';
 import { OPENNESS, countryName, topicCountries } from '../../lib/origin.mjs';
 import Impact from './Impact.astro';
 import Rating from './Rating.astro';
@@ -8,7 +9,7 @@ const { entry, id } = Astro.locals.starlightRoute;
 const { data } = entry;
 const lib = await library();
 const parts = id.split('/');
-const inDay = ['day', 'task', 'topic', 'origin'].includes(data.level ?? '');
+const inDay = ['day', 'task', 'origin', ...ITEM_LEVELS].includes(data.level ?? '');
 
 const crumbs: { label: string; to: string }[] = [];
 if (inDay) {
@@ -31,8 +32,21 @@ const section = sectionOf(data.task, data.section);
 )}
 <h1 id="_top">{data.title}</h1>
 {madeLater && <p class="cs-back-note"><span class="cs-back">あとから作成</span>{eventDate(madeLater)}に、過去の日の分としてまとめました。</p>}
-{data.model && data.level !== 'topic' && <p class="cs-meta"><span>書いたモデル {data.model.join('、')}</span></p>}
+{data.model && !ITEM_LEVELS.includes(data.level ?? '') && <p class="cs-meta"><span>書いたモデル {data.model.join('、')}</span></p>}
 {['weekly', 'monthly'].includes(data.level ?? '') && data.summary && <p class="cs-lead">{data.summary}</p>}
+{data.level === 'lesson' && (
+	<div class="cs-topic-head">
+		<p class="cs-meta"><span>第{data.lesson!.number}課</span><span>{taskOf(data.task)!.language!.variety}</span>{data.model && <span>書いたモデル {data.model.join('、')}</span>}</p>
+		<Rating key_={id} title={data.title} mode="axes" />
+	</div>
+)}
+{data.level === 'story' && (
+	<div class="cs-topic-head">
+		<p class="cs-back-note"><span class="cs-back">{NATURE[data.story!.nature].label}</span>{NATURE[data.story!.nature].note}</p>
+		{data.model && <p class="cs-meta"><span>書いたモデル {data.model.join('、')}</span></p>}
+		<Rating key_={id} title={data.title} mode="axes" />
+	</div>
+)}
 {data.level === 'topic' && (
 	<div class="cs-topic-head">
 		{data.lookback && <p class="cs-back-note"><span class="cs-back">過去の出来事 {eventDate(data.lookback.date)}</span>新しいニュースではありません。前回から大きな動きが無かったので、さかのぼって取り上げました。</p>}

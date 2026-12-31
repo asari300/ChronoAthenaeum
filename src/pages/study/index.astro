@@ -1,14 +1,16 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import { basicCount } from '../../../lib/cards.mjs';
-import { decks, href, ratings } from '../../lib/library';
-const list = decks();
-const have = new Set(list.map((d) => d.key));
+import { decks, href, ratings, tasks } from '../../lib/library';
+const all = decks();
+const list = all.filter((d) => !d.group);
+const languages = tasks.filter((t) => t.language).map((t) => ({ t, own: all.filter((d) => d.key.split('/')[1] === t.id) })).filter(({ own }) => own.length);
+const have = new Set(all.map((d) => d.key));
 const waiting = (await ratings()).filter((r) => r.study && !have.has(r.key));
 ---
 <StarlightPage frontmatter={{ title: '学習カード', tableOfContents: false }}>
-	<p>トピックのページで「学習カードにする」を押したものが、次の朝の回でここに並びます。未知度の☆が3つ以上なら、前提の用語や記号を問う基礎の問題から始まります。</p>
-	{list.length > 0 && <p>学習の進み具合は保存され、どの端末でも続きから学べます。</p>}
+	<p>トピックのページで「学習カードにする」を押したものが、次の朝の回でここに並びます。未知度の☆が3つ以上なら、前提の用語や記号を問う基礎の問題から始まります。CV、Physical AI、連成と数値解析、数学は、いつも基礎から始まります。</p>
+	{all.length > 0 && <p>学習の進み具合は保存され、どの端末でも続きから学べます。前に解いたカードは、<a href={href('review')}>今日の復習</a>でまとめて解けます。</p>}
 	{list.length > 0 && (
 		<ul class="cs-days">
 			{list.map((d) => (
@@ -20,6 +22,18 @@ const waiting = (await ratings()).filter((r) => r.study && !have.has(r.key));
 		</ul>
 		<p><a href="/anki/all.txt" download="chrono-anki-all.txt">全カードの Anki 用データ</a></p>
 		<p>Anki では「ファイル」の「読み込む」で選び、ノートタイプに「基本」（Basic）を選びます。同じカードを読み直すと解説だけが更新され、学習の記録は残ります。</p>
+	)}
+	{languages.length > 0 && (
+		<h2>語学</h2>
+		<p>課を読むと、頼まなくても問題ができています。言語ごとに、Anki 用のデータもあります。</p>
+		<ul class="cs-days">
+			{languages.map(({ t, own }) => (
+				<li>
+					<a href={href(`study/${own[0]!.key}`)}>{own[0]!.title}</a>
+					<span>{t.label}、全{own.length}課。<a href={href(`tasks/${t.id}`)}>課の一覧</a>　<a href={`/anki/${t.id}.txt`} download={`chrono-${t.id}.txt`}>Anki 用データ</a></span>
+				</li>
+			))}
+		</ul>
 	)}
 	{waiting.length > 0 && (
 		<h2>依頼中</h2>

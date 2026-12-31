@@ -1,0 +1,50 @@
+# 日本語（難しめ）。1行が1つの単元で「id | 題 | 要点」。1回に1つ進む。文法ではなく、語と文の主題。
+units:
+  - kango-verbs-1 | 硬い漢語の動詞 1 | 斟酌、忖度、敷衍、揶揄
+  - easily-misread | 読み誤りやすい語 | 更迭、漸次、暫時、続柄
+  - easily-misused | 意味を取り違えやすい語 | 潮時、姑息、敷居が高い、失笑
+  - yojijukugo-1 | 四字熟語 1 | 物事の進み方と態度
+  - bungo-remnants-1 | 文語の名残 1 | べからず、ざるを得ない、〜たる
+  - koji-seigo-1 | 故事成語 1 | 出典の話ごと覚える
+  - yamato-adjectives | 和語の形容詞 | おぼつかない、いぶかしい、あざとい
+  - law-language | 法令の言葉 | 及び と 並びに、又は と 若しくは、みなす と 推定する
+  - humble-honorific | 敬語の細かな違い | 伺う と 参る、拝〜、二重敬語
+  - kango-verbs-2 | 硬い漢語の動詞 2 | 瓦解、糾弾、逼迫、払拭
+  - literary-openings | 近代小説の書き出し | 文の長さと調子
+  - weather-seasons | 天候と季節の語 | 時雨、小春日和、花冷え
+  - abstract-nouns | 論説の抽象語 | 蓋然性、恣意、通底、桎梏
+  - counters | 助数詞 | 棹、領、柱、艘と隻
+  - yojijukugo-2 | 四字熟語 2 | 人の心と評判
+  - bungo-remnants-2 | 文語の名残 2 | いわんや、なかんずく、けだし
+  - body-idioms | 体の部分の慣用句 | 腹、目、手、口の多義
+  - reading-man-yoshu | 万葉の歌 | 枕詞、上代の語
+  - kango-pairs | 似た漢語の区別 | 異議と意義、追求・追及・追究
+  - business-formal | 改まった手紙の言葉 | 時候、貴、弊、ご査収
+  - onomatopoeia | 微妙な擬態語 | しずしず、おずおず、まざまざ
+  - reading-hojoki | 随筆を読む 1 | 方丈記の対句
+  - buddhist-words | 仏教から来た語 | 縁起、方便、億劫、玄関
+  - science-kanji | 学術の訳語 | 関数、摂動、散逸、冪
+  - koji-seigo-2 | 故事成語 2 | 史記と戦国策から
+  - negative-forms | 否定と限定の言い回し | 〜までもない、〜に堪えない
+  - color-names | 伝統の色名 | 浅葱、鴇、鈍色
+  - reading-tsurezuregusa | 随筆を読む 2 | 徒然草の係り結び
+  - legal-old | 旧い公文書の言葉 | 之、其ノ、然レドモ
+  - emotion-words | 感情のこまやかな語 | 忸怩、憐憫、郷愁、寂寞
+  - yojijukugo-3 | 四字熟語 3 | 自然と時の移り
+  - rhetoric | 修辞 | 換喩、対句、体言止め
+  - kabuki-words | 芸能から来た語 | 二枚目、十八番、黒幕、正念場
+  - architecture-words | 建築の語 | 普請、框、鴨居、匠
+  - reading-heike | 軍記を読む | 平家物語の漢文調
+  - kanji-nuance | 同訓の書き分け | 計る・測る・量る・図る・諮る
+  - kango-verbs-3 | 硬い漢語の動詞 3 | 首肯、韜晦、慫慂、贖う
+  - dialect-words | 方言から広まった語 | 元の地域と意味の変化
+  - reading-haiku | 俳句を読む | 切れ字、季語
+  - connectives | 論をつなぐ語 | 翻って、とりもなおさず、ひいては
+  - go-shogi-words | 囲碁と将棋から来た語 | 布石、定石、高飛車、駄目
+  - modern-critique | 批評の文体 | 小林秀雄の時代の言い回し
+  - food-words | 食の語 | 滋味、えぐみ、灰汁、旬
+  - reading-genji | 物語を読む | 源氏物語の敬語と主語
+  - rare-kanji | 難字 | 齟齬、慇懃、軋轢、顰蹙
+  - reading-meiji-translation | 明治の翻訳文体 | 直訳から生まれた言い方
+  - classical-chinese | 漢文訓読 | 返り点、再読文字
+  - ending-forms | 文の終え方 | 〜ものだ、〜ではないか、〜にほかならない

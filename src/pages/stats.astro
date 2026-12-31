@@ -1,12 +1,14 @@
 ---
 import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
 import Stats from '../components/Stats.astro';
+import { TRACKS } from '../../lib/tracks.mjs';
 import { href, library } from '../lib/library';
 const lib = await library();
 ---
 <StarlightPage frontmatter={{ title: 'これまでの統計', tableOfContents: false }}>
 	<p>集めたもの全部の集計です。週ごと、月ごとの集計は、それぞれのまとめのページにあります。</p>
 	<Stats />
+	{TRACKS.map((track) => <Stats track={track} />)}
 	{[...lib.weekly, ...lib.monthly].length > 0 && (
 		<h2>週と月</h2>
 		<ul>{[...lib.weekly.slice(0, 12), ...lib.monthly.slice(0, 12)].map((d) => <li><a href={href(d.id)}>{d.data.title}</a></li>)}</ul>

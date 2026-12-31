@@ -5,7 +5,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
 import { execFileSync } from 'node:child_process';
-import { MAIN, mergeRating, starsOf } from '../lib/rating-key.mjs';
+import { MAIN, mergeRating, reviewLevel, starsOf } from '../lib/rating-key.mjs';
 import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, readStudy, syncRatings, writeRating, writeStudy } from '../lib/ratings.mjs';
 import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
 import { DAILY_TOPICS, planFor, usedBefore } from '../scripts/plan.mjs';
@@ -13,6 +13,10 @@ import { createServer } from '../scripts/serve.mjs';
 import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
 import { ankiText, deckPath } from '../lib/cards.mjs';
+import { lessonDeck, lessonProblems, loadSyllabus } from '../lib/lessons.mjs';
+import { ROOT } from '../lib/stacks.mjs';
+import { trackOf } from '../lib/tracks.mjs';
+import { bare } from '../scripts/ipa.mjs';
 import { tally, topicCountries } from '../lib/origin.mjs';
 import { byteRange } from '../lib/range.mjs';
 import { countWords } from '../lib/words.mjs';
@@ -38,7 +42,7 @@ test('計画: 曜日の割り振りと、前回の続きからの期間', () => 
 	assert.ok(ids('2027-01-07').includes('rumoca')); // 木
 	assert.ok(!ids('2027-01-05').includes('rumoca'));
 	const perWeek = ['04', '05', '06', '07', '08', '09', '10'].flatMap((d) => ids(`2027-01-${d}`));
-	for (const t of tasks.filter((t) => t.schedule.type === 'weekly'))
+	for (const t of tasks.filter((t) => t.schedule.type === 'weekly' && !trackOf(t.id)))
 		assert.equal(perWeek.filter((id) => id === t.id).length, t.schedule.days.length, t.id);
 
 	const page = (date, status) => ({ id: `${date}/rumoca`, data: { level: 'task', task: 'rumoca', date, status, checkedUntil: `${date}T00:00:00Z` } });
@@ -74,7 +78,7 @@ test('計画: 毎週すべてのテーマを確かめ、LLM と CAE は毎日あ
 		assert.ok(plan.tasks.every((t) => t.topics > 0));
 		assert.deepEqual(plan.shared.map((g) => [g.tasks.length, g.topics]), [[2, 1]]);
 	}
-	assert.equal(seen.size, tasks.length);
+	assert.equal(seen.size, tasks.filter((t) => !trackOf(t.id)).length);
 	assert.deepEqual(['llm-news', 'cae-news', 'cv-news', 'minecraft-news'].map((id) => seen.get(id)), [7, 7, 4, 3]);
 });
 
@@ -170,6 +174,20 @@ const deck = {
 	schema: 1, key: KEY, title: '例', field: '熱力学', source: '架空の教科書', created: '2027-01-01T00:00:00Z',
 	cards: [{ id: 'ideal-gas', text: '理想気体の式で $V$ は {{blank}} を表す。', answer: '体積', wrong: ['電圧', '速度', '粘度'], explanation: '記号の意味は "分野" で変わる。a < b', formula: 'pV = nRT', symbols: [{ symbol: 'V', en: 'Volume', ja: '体積', unit: 'm³' }] }],
 };
+
+test('計画: 学習カードは、頼まれた順に1回5件まで', () => {
+	const ratings = [7, 3, 5, 1, 6, 2, 4].map((n) => ({ key: `2026-12-31/llm-news/t${n}`, title: '例', comment: '', study: true, stars: {}, changedAt: { study: `2026-12-31T0${n}:00:00.000Z` } }));
+	const plan = planFor('2027-01-01', { tasks, foundations, pages: [], ratings });
+	assert.deepEqual([plan.study.map((s) => s.key.at(-1)).join(''), plan.studyLeft], ['12345', 2]);
+});
+
+test('学習カード: 基礎から学ぶ分野では、未知度に関わらず基礎の問題がある', () => {
+	const page = (task, section, tags = []) => ({ id: `2026-12-31/${task}/a`, data: { level: 'topic', date: '2026-12-31', task, section, tags } });
+	const count = (p, unfamiliar) => planFor('2027-01-01', { tasks, foundations, pages: [p], ratings: [{ key: p.id, title: '例', comment: '', study: true, stars: unfamiliar === undefined ? {} : { unfamiliar } }] }).study[0].basics;
+	for (const p of [page('cv-news', 'paper'), page('physical-ai', 'sim'), page('foundations', 'math'), page('foundations', 'multiphysics'), page('cae-news', 'cfd'), page('precice'), page('python', 'core', ['数学'])])
+		assert.deepEqual([undefined, 0, 1, 3, 5].map((n) => count(p, n)), [10, 10, 4, 6, 10], p.id);
+	for (const p of [page('llm-news', 'paper'), page('foundations', 'it'), page('cae-news', 'modelica'), page('rumoca')]) assert.deepEqual([undefined, 1, 5].map((n) => count(p, n)), [0, 0, 10], p.id);
+});
 
 test('学習カード: 検査', () => {
 	const pages = [{ id: KEY }];
@@ -393,4 +411,108 @@ test('定義: ID の重複が無い', () => {
 	for (const list of [tasks, foundations]) assert.equal(new Set(list.map((x) => x.id)).size, list.length);
 	assert.equal(pageId('days/2026/2026-12-31/llm-news/example/origin.md'), `${KEY}/origin`);
 	assert.equal(pageId('days/2026/2026-12-31/index.md'), '2026-12-31');
+});
+
+const lang = tasks.find((t) => t.id === 'lang-de');
+const lessonPage = (date = '2027-01-04', over = {}) => {
+	const id = `${date}/lang-de/gender`;
+	const word = (text, ja, ipa) => ({ text, ja, ipa, kind: '名詞（男性）', source: 'https://example.com/d' });
+	return {
+		id, file: `days/2027/${id}/index.md`, body: '本文',
+		data: {
+			level: 'lesson', title: '名詞の性', date, task: 'lang-de', model: ['不明'], summary: 's',
+			sources: [{ title: '架空の辞書', url: 'https://example.com/d', retrieved: '2027-01-04T00:00:00Z', countries: ['DE'] }],
+			lesson: {
+				unit: 'gender-articles', number: 1,
+				words: [word('Hund', '犬', '/hʊnt/'), word('Tisch', '机', '/tɪʃ/'), word('Mann', '男の人', '/man/'), word('Baum', '木', '/baʊ̯m/'), word('Ball', 'ボール', '/bal/')],
+				sentences: [{ text: 'Der Hund ist groß.', ja: 'その犬は大きい。', ipa: '/deːɐ̯ hʊnt ɪst ɡʁoːs/', source: '作例', blank: 'Der', wrong: ['Die', 'Das', 'Den'], mistranslations: ['その犬は小さい。', '犬がいる。', 'その犬は大きくない。'] }],
+				...over,
+			},
+		},
+	};
+};
+
+test('語学: 週の割り当てと、文法の順番', () => {
+	const week = Array.from({ length: 7 }, (_, i) => planFor(`2027-01-${String(4 + i).padStart(2, '0')}`, { tasks, foundations, pages: [] }));
+	const others = week.map((p) => p.languages.map((l) => l.id).filter((id) => id !== 'lang-en'));
+	assert.ok(week.every((p) => p.languages.some((l) => l.id === 'lang-en') && p.hobbies.some((h) => h.id === 'hobby-scp')));
+	assert.deepEqual(others.map((l) => l.length), [1, 1, 2, 1, 1, 1, 1]); // 2言語は水曜だけ
+	assert.equal(new Set(others.flat()).size, 8);
+	assert.ok(others.every((l) => !(l.includes('lang-el') && l.includes('lang-grc'))));
+	assert.deepEqual(week.map((p) => p.hobbies.length), [2, 2, 1, 2, 2, 2, 2]);
+	// 技術のニュースには混ざらず、過去の日と Part 2 では出ない
+	assert.ok(week.every((p) => p.tasks.every((t) => !trackOf(t.id))));
+	const past = planFor('2026-12-28', { tasks, foundations, pages: [], now: new Date('2026-12-31T04:00:00Z') });
+	assert.deepEqual([past.languages, past.hobbies], [[], []]);
+
+	for (const t of tasks.filter((t) => t.language)) {
+		const { units } = loadSyllabus(ROOT, t.id);
+		assert.ok(units.length >= 45 && units.every((u) => /^[a-z0-9-]+$/.test(u.id) && u.title && u.points), t.id);
+		assert.equal(new Set(units.map((u) => u.id)).size, units.length, t.id);
+	}
+	const at = (date, id, pages, ratings = []) => planFor(date, { tasks, foundations, pages, ratings }).languages.find((l) => l.id === id);
+	assert.equal(at('2027-01-04', 'lang-de', []).unit.id, 'alphabet-sounds');
+	const first = lessonPage('2027-01-04', { unit: 'alphabet-sounds' });
+	const low = [{ key: first.id, stars: { understanding: 2 } }];
+	const next = at('2027-01-11', 'lang-de', [first], low);
+	assert.deepEqual([next.unit.id, next.number, next.known.length, next.weak.length], ['greetings-sein', 2, 5, 1]);
+	assert.equal(at('2027-01-11', 'lang-de', [first], [{ key: first.id, stars: { understanding: 4 } }]).weak.length, 0);
+	// 英語は1つの単元に2日
+	const en = (n) => Array.from({ length: n }, (_, i) => ({ id: `2027-01-0${i + 1}/lang-en/x`, data: { level: 'lesson', task: 'lang-en', date: `2027-01-0${i + 1}`, lesson: { unit: 'be-present', words: [] } } }));
+	assert.deepEqual([1, 2].map((n) => at('2027-01-04', 'lang-en', en(n)).unit).map((u) => [u.id, u.turn]), [['be-present', 2], ['be-negative-question', 1]]);
+});
+
+test('語学: 課から問題を作り、理解度が低いほど多く出す', () => {
+	const page = lessonPage();
+	const made = lessonDeck(page.id, page.data, lang);
+	assert.deepEqual(checkDecks([{ file: page.file, data: made }], [page], undefined, false), []);
+	const count = (stars) => made.cards.filter((c) => c.rank <= reviewLevel({ stars: { understanding: stars } })).length;
+	assert.deepEqual([0, 1, 2, 3, 4, 5].map(count), [6, 17, 12, 11, 6, 1]);
+	assert.equal(made.cards[0].text, '{{blank}} Hund ist groß.\n（その犬は大きい。）');
+	assert.deepEqual(lessonDeck(page.id, page.data, lang), made); // いつ組み立てても同じ
+	const text = ankiText([made]);
+	assert.match(text, /黄昏蒐集館::ドイツ語/);
+	assert.match(text, /hʊnt/);
+
+	const problems = (over) => lessonProblems(lessonPage(undefined, over).data, lang, loadSyllabus(ROOT, 'lang-de'));
+	const { words, sentences } = page.data.lesson;
+	assert.deepEqual(problems({}), []);
+	const w = (over) => ({ words: [{ ...words[0], ...over }, ...words.slice(1)] });
+	const s = (over) => ({ sentences: [{ ...sentences[0], ...over }] });
+	for (const bad of [{ unit: 'nope' }, w({ ja: '机' }), w({ source: 'https://example.com/other' }), w({ ipa: 'hʊnt' }), w({ ipa: "/'hʊnt/" }), w({ ipa: '/tag/' }), w({ text: '犬' }), s({ blank: 'Dem' }), s({ wrong: ['Der', 'Das', 'Den'] }), s({ source: 'https://example.com/none' })])
+		assert.equal(problems(bad).length, 1, JSON.stringify(bad));
+	assert.equal(bare('/ˈtaɪɚd/', 'lang-en'), bare('taɪɚd', 'lang-en'));
+	assert.notEqual(bare('/lóɡos/', 'lang-grc'), bare('loɣos', 'lang-grc'));
+});
+
+test('語学と趣味: 置き場所、くり返し、利用条件', () => {
+	const day = (date) => ({ id: date, file: `days/2027/${date}/index.md`, body: '', data: { level: 'day', title: 't', model: ['不明'], date, summary: 's' } });
+	const task = (date, id, over = {}) => ({ id: `${date}/${id}`, file: `days/2027/${date}/${id}/index.md`, body: '', data: { level: 'task', title: 't', model: ['不明'], date, task: id, summary: 's', status: 'ok', checkedUntil: `${date}T00:00:00Z`, ...over } });
+	const run = (...pages) => check(pages.flat(), { tasks, foundations });
+	const lesson = (date, over) => [day(date), task(date, 'lang-de'), lessonPage(date, over)];
+	assert.deepEqual(run(lesson('2027-01-04')), []);
+	assert.match(run(lesson('2027-01-04'), lesson('2027-01-11')).join(), /教えた語です: Hund/);
+	assert.match(run(day('2027-01-04'), task('2027-01-04', 'lang-de', { status: 'lookback' }), lessonPage()).join(), /ok か failed/);
+
+	const story = (date, over = {}, original = {}) => {
+		const url = 'https://example.com/scp';
+		const at = `${date}T00:00:00Z`;
+		const base = { title: 't', model: ['不明'], date, task: 'hobby-scp' };
+		return [day(date), task(date, 'hobby-scp'),
+			{ id: `${date}/hobby-scp/a`, file: `days/2027/${date}/hobby-scp/a/index.md`, body: '', data: { ...base, level: 'story', summary: 's', story: { id: 'scp-0', nature: 'fiction' }, sources: [{ title: 't', url, retrieved: at, countries: ['INT'] }], ...over } },
+			{ id: `${date}/hobby-scp/a/origin`, file: `days/2027/${date}/hobby-scp/a/origin.md`, body: '', data: { ...base, level: 'origin', original: { title: 't', url, retrieved: at, authors: '架空', license: 'CC BY-SA 3.0', licenseUrl: 'https://example.com/by-sa', ...original } } }];
+	};
+	assert.deepEqual(run(story('2027-01-04')), []);
+	assert.match(run(story('2027-01-04'), story('2027-01-05')).join(), /同じ話/);
+	assert.match(run(story('2027-01-04', {}, { licenseUrl: undefined })).join(), /利用条件/);
+	assert.match(run(story('2027-01-04', { story: { id: 'scp-0', nature: 'myth' } })).join(), /nature/);
+	assert.match(run(story('2027-01-04', { level: 'topic' })).join(), /level: story/);
+
+	// 済 / 蒐集 には入れず、別に出す
+	const pages = [...lesson('2027-01-04'), ...story('2027-01-05')];
+	const ratings = [{ key: pages[2].id, title: '名詞の性', stars: { understanding: 2 }, comment: '', updatedAt: '2027-01-05T00:00:00Z' }];
+	const text = summarize('2027-w01', { tasks, ratings, pages });
+	assert.match(text, /済 0 \/ 蒐集 0/);
+	assert.match(text, /## 語学\n\nこの週の課は1件です。理解度の平均は 2\.0（1件）/);
+	assert.match(text, /## 趣味\n\nこの週の記事は1件です。/);
 });

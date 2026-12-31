@@ -1,0 +1,33 @@
+---
+// 語学の課の、単語と文。原文、発音記号、邦訳を並べる。問題は同じデータから作る（lib/lessons.mjs）。
+import { MADE } from '../../lib/lessons.mjs';
+import { taskOf, type Doc } from '../lib/library';
+interface Props { doc: Doc }
+const { data } = Astro.props.doc;
+const { words, sentences } = data.lesson!;
+const { code, variety } = taskOf(data.task)!.language!;
+const made = sentences.some((s) => s.source === MADE);
+---
+<section class="cs-lesson not-content" aria-labelledby="cs-words">
+	<h2 id="cs-words">単語</h2>
+	<ol>
+		{words.map((w) => (
+			<li>
+				<p class="cs-foreign"><b lang={code}>{w.text}</b> <span class="cs-ipa">{w.ipa}</span>{w.reading && <span class="cs-reading">{w.reading}</span>}</p>
+				<p><small>{w.kind}</small> {w.ja}{w.note && <span class="cs-note">{w.note}</span>}</p>
+			</li>
+		))}
+	</ol>
+	<h2>文</h2>
+	<ol>
+		{sentences.map((s) => (
+			<li>
+				<p class="cs-foreign"><b lang={code}>{s.text}</b></p>
+				<p class="cs-ipa">{s.ipa}</p>
+				<p>{s.ja}{s.note && <span class="cs-note">{s.note}</span>}</p>
+				{s.source !== MADE && <p class="cs-note"><a href={s.source} rel="noopener noreferrer">引用元</a></p>}
+			</li>
+		))}
+	</ol>
+	<p class="cs-note">発音は {variety}。{words.some((w) => w.composed) && '一部の単語の発音記号は、辞書に無いため規則から組み立てたものです。'}{made && '引用元の無い文は、この課のために作った例文です。文の発音記号は、語ごとの記号をつないだものです。'}</p>
+</section>

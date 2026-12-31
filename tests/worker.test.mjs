@@ -131,7 +131,7 @@ test('学習の進み具合を GitHub にまとめて書き、カードごとに
 	assert.equal((await put({ [KEY]: Object.fromEntries(Array.from({ length: 600 }, (_, i) => [`c${i}`, old.a])) })).status, 413);
 
 	// 壊れたファイルは、空とみなして上書きしない
-	files['study/2026.json'].content = Buffer.from('{').toString('base64');
+	files['study/2026-q4.json'].content = Buffer.from('{').toString('base64');
 	assert.equal((await put({ [KEY]: old })).status, 400);
 	assert.equal(puts.length, 1);
 });

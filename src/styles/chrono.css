@@ -68,6 +68,7 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-stars button { min-width: 2.4rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--cs-star-off); font-size: 1.5rem; line-height: 1; cursor: pointer; border-radius: .25rem; }
 .one .cs-stars { margin-inline-start: -.55rem; }
 .compact .cs-stars button { font-size: 1.25rem; }
+.one .cs-stars:has(.cs-label) { margin-inline-start: 0; }
 .cs-stars button.on { color: var(--cs-star); }
 @media (hover: hover) {
 	.cs-five:hover button { color: var(--cs-star); }
@@ -136,7 +137,7 @@ cs-quiz { display: block; }
 .cs-answer { margin-top: 1.25rem; outline: none; line-height: 1.85; }
 .cs-verdict { margin: 0; font-weight: 600; color: var(--sl-color-white); }
 .cs-symbols { margin: .5rem 0 1rem; padding-inline-start: 1.25rem; }
-cs-quiz button:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }
+:is(cs-quiz, cs-review) button:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }
 .cs-next, .cs-again { min-height: 2.75rem; padding: .4rem 1.5rem; margin-top: 1rem; font: inherit; font-weight: 600; color: var(--sl-color-black); background: var(--sl-color-text-accent); border: 0; border-radius: .5rem; cursor: pointer; }
 :root[data-theme='light'] :is(.cs-next, .cs-again) { color: #fff; }
 .cs-deck-links { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--cs-rule); }
@@ -187,3 +188,26 @@ cs-quiz button:focus-visible { outline: 2px solid var(--sl-color-text-accent); o
 .cs-deep b { display: block; color: var(--sl-color-text-accent); }
 .cs-deep span { font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
 .cs-deep:hover b { text-decoration: underline; }
+
+/* 語学の課 */
+.cs-lesson h2 { margin: 2rem 0 .5rem; font-size: 1.3rem; color: var(--sl-color-white); }
+.cs-lesson ol { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.cs-lesson li { padding: .7rem 0; border-top: 1px solid var(--cs-rule); }
+.cs-lesson li p { margin: 0; line-height: 1.7; }
+.cs-foreign b { font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); }
+.cs-ipa { font-family: 'Doulos SIL', 'Charis SIL', 'Noto Sans', 'Segoe UI', 'DejaVu Sans', sans-serif; color: var(--sl-color-text-accent); }
+.cs-foreign .cs-ipa { margin-inline-start: .6rem; }
+.cs-reading { margin-inline-start: .6rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+.cs-lesson small { margin-inline-end: .4rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
+.cs-lesson li .cs-note { display: block; }
+.cs-lesson > .cs-note { margin-top: .75rem; }
+.cs-understanding { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--cs-rule); }
+.cs-understanding p { margin: 0 0 .4rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-2); }
+
+/* 復習する範囲 */
+cs-review { display: block; }
+.cs-pick { display: flex; flex-wrap: wrap; gap: .5rem; margin: 1rem 0; }
+.cs-pick button { min-height: 2.5rem; padding: .3rem .9rem; font: inherit; font-size: var(--sl-text-sm); color: var(--sl-color-white); background: transparent; border: 1px solid var(--cs-star-off); border-radius: .35rem; cursor: pointer; }
+.cs-pick button[aria-pressed='true'] { border-color: var(--sl-color-text-accent); color: var(--sl-color-text-accent); font-weight: 600; }
+.cs-pick button:disabled { opacity: .5; cursor: default; }
+.cs-pick button:focus-visible { outline: 2px solid var(--sl-color-text-accent); outline-offset: 2px; }

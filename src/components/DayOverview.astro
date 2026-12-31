@@ -1,16 +1,16 @@
 ---
 // 1日分の一覧。Top と日のページで使う。タスクごとに、まとめへのリンクとトピックを並べる。
-import { href, library, minutesFor, partsOf, taskOf } from '../lib/library';
+import { groupsOf, href, library, taskOf } from '../lib/library';
 import TopicCard from './TopicCard.astro';
 interface Props { date: string }
 const { date } = Astro.props;
 const lib = await library();
-const parts = await Promise.all((await partsOf(date)).map(async (p) => ({ ...p, minutes: await minutesFor(date, p.part) })));
+const groups = await groupsOf(date);
 ---
-{parts.map(({ part, tasks, minutes }) => (<>
-{part > 1 && (
-	<div class="cs-part not-content" id={`part-${part}`}>
-		<h2>Part {part}</h2>
+{groups.map(({ id, label, tasks, minutes }) => (<>
+{id !== 'news' && (
+	<div class="cs-part not-content" id={id}>
+		<h2>{label}</h2>
 		<p>{tasks.map((t) => taskOf(t.data.task)?.label ?? t.data.title).join('、')}。約{minutes}分</p>
 	</div>
 )}

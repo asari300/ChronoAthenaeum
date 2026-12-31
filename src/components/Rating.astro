@@ -1,19 +1,26 @@
 ---
 // 採点の部品。動きは src/scripts/rating.ts。
-//   one   一覧用。関心度の☆だけ。軸の名前は読み上げにだけ入れる
+//   one   一覧用。関心度の☆だけ。軸の名前は読み上げにだけ入れる（語学は理解度で、名前も出す）
 //   axes  トピックの題の下。全部の軸
 //   full  トピックの末尾。全部の軸とコメント
-import { AXES } from '../../lib/rating-key.mjs';
+import { axesOf } from '../../lib/rating-key.mjs';
 import { basicCount } from '../../lib/cards.mjs';
-import { decks, href, ratings } from '../lib/library';
+import { trackOf } from '../../lib/tracks.mjs';
+import { fromBasics } from '../../lib/basics.mjs';
+import { decks, href, library, ratings, tasks } from '../lib/library';
 interface Props { key_: string; title: string; impact?: number; mode?: 'one' | 'axes' | 'full' }
 const { key_, title, impact, mode = 'one' } = Astro.props;
 const saved = (await ratings()).find((r) => r.key === key_);
 // コメントは末尾の部品だけが使う。ほかには埋め込まない。
 const { comment, ...rest } = saved ?? {};
 const embedded = saved && (mode === 'full' ? saved : { ...rest, comment: '', changedAt: { ...saved.changedAt, comment: undefined } });
-const axes = mode === 'one' ? AXES.slice(0, 1) : AXES;
+/** 未知度に関わらず、学習カードを基礎から始める分野 */
+const always = mode === 'full' && fromBasics((await library()).byId.get(key_)?.data, tasks);
+const lesson = trackOf(key_)?.id === 'language';
+const axes = mode === 'one' ? axesOf(key_).slice(0, 1) : axesOf(key_);
 const deck = mode === 'full' ? decks().find((d) => d.key === key_) : undefined;
+/** 語学だけ。段階ごとの問題の数（その段階までの合計） */
+const counts = lesson && deck ? [0, 1, 2, 3, 4].map((n) => deck.cards.filter((c) => c.rank! <= n).length) : undefined;
 ---
 <cs-rating
 	class:list={['cs-rating', mode, { compact: mode !== 'full' }]}
@@ -26,7 +33,7 @@ const deck = mode === 'full' ? decks().find((d) => d.key === key_) : undefined;
 	<div class="cs-axes">
 		{axes.map((axis) => (
 			<div class="cs-stars" role="group" data-axis={axis.id} aria-label={`${title} の${axis.label}`}>
-				{mode !== 'one' && <span class="cs-label" aria-hidden="true">{axis.label}</span>}
+				{(mode !== 'one' || lesson) && <span class="cs-label" aria-hidden="true">{axis.label}</span>}
 				<span class="cs-five">
 					{[1, 2, 3, 4, 5].map((n) => (
 						<button type="button" value={n} aria-pressed="false" aria-label={`${axis.label} ☆${n}`}><span aria-hidden="true">★</span></button>
@@ -43,12 +50,12 @@ const deck = mode === 'full' ? decks().find((d) => d.key === key_) : undefined;
 			<div class="cs-actions">
 				<button type="submit">コメントを保存</button>
 				{deck ? (
-					<a href={href(`study/${key_}`)}>学習カードを開く</a>
+					<a href={href(`study/${key_}`)}>{lesson ? '問題を解く' : '学習カードを開く'}</a>
 				) : (
 					<button type="button" class="cs-study" aria-pressed="false">学習カードにする</button>
 				)}
 			</div>
-			<p class="cs-study-note" data-basics={deck ? basicCount(deck) : undefined} hidden></p>
+			<p class="cs-study-note" data-always={always ? '' : undefined} data-basics={deck ? basicCount(deck) : undefined} data-counts={counts && JSON.stringify(counts)} hidden></p>
 		</form>
 	)}
 </cs-rating>

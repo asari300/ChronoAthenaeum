@@ -1,4 +1,4 @@
-import { basicsFor, starsOf } from '../../lib/rating-key.mjs';
+import { basicsFor, mainOf, reviewLevel, starsOf } from '../../lib/rating-key.mjs';
 import { current, flush, refresh, save, type Change, type Rating } from './rating-store';
 
 const parse = (json?: string): Rating | undefined => (json ? JSON.parse(json) : undefined);
@@ -67,9 +67,14 @@ class CsRating extends HTMLElement {
 		}
 		const note = this.querySelector<HTMLElement>('.cs-study-note');
 		if (!note) return;
+		if (note.dataset.counts) {
+			note.textContent = `いまの理解度の☆では、問題は${JSON.parse(note.dataset.counts)[reviewLevel(this.rating)]}問です。☆が少ないほど増えます。`;
+			note.hidden = false;
+			return;
+		}
 		const study = this.querySelector('.cs-study');
 		const on = this.rating?.study ?? false;
-		const basics = basicsFor(this.rating);
+		const basics = basicsFor(this.rating, note.dataset.always !== undefined);
 		if (!study) {
 			// もうカードがある。未知度を上げたときだけ、足りない基礎の問題が加わる。
 			const more = basics - Number(note.dataset.basics ?? 0);
@@ -77,7 +82,7 @@ class CsRating extends HTMLElement {
 			note.hidden = more <= 0;
 			return;
 		}
-		note.textContent = `次の朝の回でカードができます。${basics ? `未知度が高いので、基礎の${basics}問から始まります。` : ''}`;
+		note.textContent = `次の朝の回でカードができます（1回に5件まで、頼んだ順）。${basics ? `${note.dataset.always !== undefined ? '基礎から学ぶ分野なので' : '未知度が高いので'}、基礎の${basics}問から始まります。` : ''}`;
 		note.hidden = !on;
 		study.setAttribute('aria-pressed', String(on));
 		study.textContent = on ? '学習カードを依頼中（取り消す）' : '学習カードにする';
@@ -96,7 +101,7 @@ class CsProgress extends HTMLElement {
 	connectedCallback() {
 		const topics: { key: string; saved?: Rating }[] = JSON.parse(this.dataset.topics ?? '[]');
 		const show = () => {
-			const done = topics.filter((t) => starsOf(current(t.key, t.saved)) > 0).length;
+			const done = topics.filter((t) => starsOf(current(t.key, t.saved), mainOf(t.key)) > 0).length;
 			this.querySelector('b')!.textContent = `${done} / ${topics.length}`;
 		};
 		show();
