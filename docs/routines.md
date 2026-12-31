@@ -16,12 +16,12 @@
 | 曜日 | ソフト（1件はふつう、1件は短く） | 言語・分野 | ニュース | ほか | 読む量 |
 | --- | --- | --- | --- | --- | ---: |
 | 月 | Rumoca、PhysicsNeMo | セキュリティ | LLM、CAE、CV | 週のまとめ | 約14分 |
-| 火 | OpenModelica、FMI・FMPy | Python、Physical AI | LLM、CAE、MineCraft | | 約13分 |
-| 水 | OpenFOAM、preCICE | JS・TS 言語と道具、Gleam | LLM、CAE、CV | | 約13分 |
-| 木 | Rumoca、Buildings・IBPSA | JS・TS フレームワーク、marimo | LLM、CAE、MineCraft | | 約13分 |
-| 金 | EnergyPlus、SU2 | Rust、電子工作 | LLM、CAE、CV | | 約13分 |
-| 土 | FEniCSx、Elmer FEM | Elixir | LLM、CAE、MineCraft | 動くスライド | 約13分 |
-| 日 | ParaView、Gmsh | Zig | LLM、CAE、CV | 動くスライド、採点（夜） | 約14分 |
+| 火 | OpenModelica、FMI・FMPy | Python、Physical AI | LLM、CAE、MineCraft | | 約13〜14分 |
+| 水 | OpenFOAM、preCICE | JS・TS 言語と道具、Gleam | LLM、CAE、CV | | 約13〜14分 |
+| 木 | Rumoca、Buildings・IBPSA | JS・TS フレームワーク、marimo | LLM、CAE、MineCraft | | 約13〜14分 |
+| 金 | EnergyPlus、SU2 | Rust、電子工作 | LLM、CAE、CV | | 約13〜14分 |
+| 土 | FEniCSx、Elmer FEM | Elixir | LLM、CAE、MineCraft | 動くスライド | 約12分とスライド約6分 |
+| 日 | ParaView、Gmsh | Zig | LLM、CAE、CV | 動くスライド、採点（夜） | 約12分とスライド約6分 |
 
 - ソフトは、どれも決めた曜日に必ず確かめます。
 - CV は月・水・金・日、MineCraft は火・木・土です。担当でない日の分は、次の担当の日にまとめて見ます。
