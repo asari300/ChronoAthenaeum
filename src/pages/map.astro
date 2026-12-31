@@ -1,0 +1,39 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+<StarlightPage frontmatter={{ title: 'オントロジーマップ', tableOfContents: false }}>
+	<div id="cs-map" class="cs-map not-content" data-base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+		<form class="cs-map-find" role="search">
+			<label><span>探す場所</span><select name="where"><option value="n">項目と記事</option></select></label>
+			<label class="grow"><span>名前か言葉</span><input name="q" type="search" autocomplete="off" placeholder="例: 天照、有限体積法" /></label>
+			<ul class="cs-map-hits" hidden></ul>
+		</form>
+		<p class="cs-map-tabs"><button type="button" data-tab="near" aria-pressed="true">周りを見る</button><button type="button" data-tab="all" aria-pressed="false">全体の図</button></p>
+		<div data-pane="near">
+			<nav class="cs-map-trail" aria-label="たどった道"></nav>
+			<div class="cs-map-filters" role="group" aria-label="見せるつながり"></div>
+			<div class="cs-map-board"><svg aria-hidden="true"></svg><div class="left"></div><div class="center"></div><div class="right"></div></div>
+			<p class="cs-map-key"><span class="attested">出典あり</span><span class="interpretation">解釈</span><span class="disputed">異論あり</span><span class="computed">計算</span></p>
+			<div class="cs-map-detail" aria-live="polite"></div>
+		</div>
+		<div data-pane="all" hidden>
+			<div class="cs-map-areas" role="group" aria-label="分野"></div>
+			<canvas tabindex="0" aria-label="すべての項目の図。項目を押すと、その周りを見られます"></canvas>
+			<p class="cs-reason">指かマウスで動かし、広げられます。点を押すと、その周りを見られます。同じ項目は、上の欄からも探せます。</p>
+		</div>
+		<noscript>このページは、JavaScript を使って動きます。</noscript>
+	</div>
+	<p class="cs-reason">「出典あり、解釈、異論あり」は、書いた人が出典を読んで付けた線です。「計算」は、言葉のデータや文章から機械で出した目安で、事実の確認ではありません。<a href="#cs-map-about">データの出どころ</a></p>
+	<details id="cs-map-about">
+		<summary>データの出どころと計算のしかた</summary>
+		<ul>
+			<li><b>意味の近さ:</b> ConceptNet Numberbatch 19.08（CC BY-SA 4.0）の単語ベクトルのコサイン類似度を、100倍した値です。言語をまたいで比べられます。</li>
+			<li><b>一緒に使う語:</b> Universal Dependencies の、文の構造が付いた文章から数えました。並べる順は logDice（組の強さ。最大14）で、右に回数を添えます。文章が小さい言語では偏りが出ます。使った文章は <span class="cs-map-corpora"></span>です。</li>
+			<li><b>語源（自動）:</b> ConceptNet 5.7 が Wiktionary から抜き出したもの（CC BY-SA 4.0）です。同じつづりの別の語の語源が混ざることがあり、ギリシャ文字の記号も落ちています。「語源（辞典）」は、辞典の項目を書くときに出典で確かめたものです。</li>
+			<li><b>文章の近さ:</b> 記事に出る言葉を、珍しいものほど重く数えて比べた値です。</li>
+			<li><b>訳:</b> 「≈」が付くものは訳ではなく、いちばん近い日本語の語です。</li>
+		</ul>
+	</details>
+</StarlightPage>
+<script>import '../scripts/map';</script>
+<style is:global>@import '../styles/map.css';</style>

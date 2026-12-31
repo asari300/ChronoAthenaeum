@@ -10,7 +10,7 @@
 - 開いて読んだものだけを出典にする。検索結果の抜粋だけで書かない。
 - 確かめられないことは「未確認」と書く。数値が開発元の発表なら、そう書く。
 - 原文を写さない。要旨は自分の言葉で書く。全文を載せるのは、CC BY や Public Domain など、許諾をその場で確かめられたときだけ。
-- 前の日までのファイルを変えない（下の「過去の日をあとから作るとき」で、新しい日を足すのは別）。`ratings/items/` には触れない。
+- 前の日までのファイルを変えない（下の「過去の日をあとから作るとき」で、新しい日を足すのは別）。`ratings/items/` には触れない。`map/nodes/` には足してよい。
 
 ## 手順
 
@@ -34,11 +34,12 @@
 9. `deepDive` が true（土曜と日曜）なら、その日の `foundations` を動くスライドにもする。作り方は `docs/deep.md`。
    - 入れてよいのは、そこに書かれた apt の4つと、`lab/requirements.txt` の2つだけ。
    - 5時20分までに準備か書き出しが終わらなければ、スライドは作らない。`deep/` に途中のものを残さず、終わりの報告に書く。
-10. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は、技術の分で12〜16分、語学は12分、趣味は4分までに収める。
-11. WanderersStacks で `git add days digests cards deep` のあとにコミットし、`main` に送る。文は `蒐集: YYYY-MM-DD`。
+10. オントロジーマップに、その日の記事から点と線を少し足す。`collect/prompts/map.md` に従う。5時20分を過ぎたら飛ばす。
+11. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は、技術の分で12〜16分、語学は12分、趣味は4分までに収める。
+12. WanderersStacks で `git add days digests cards deep map` のあとにコミットし、`main` に送る。文は `蒐集: YYYY-MM-DD`。
    - 送る前に `git pull --rebase origin main` を実行する。夜の間に採点が入ることがある。
    - 途中のブランチや pull request は作らない。強制的な上書き（force push）はしない。
-12. 5時40分になっても終わらないテーマは `status: failed` にして理由を書き、できた分を送る。次の回が同じ期間から見直す。
+13. 5時40分になっても終わらないテーマは `status: failed` にして理由を書き、できた分を送る。次の回が同じ期間から見直す。
 
 ## 書き方
 
@@ -147,6 +148,7 @@ openness: open        # open / restricted / proprietary / concept / unknown
 certainty: confirmed  # 一部が未確認なら partial
 summary: カードに出る1〜2文
 tags: [短い語]
+# about: [id]           地図の点。書き方は map.md。無くてもよい
 lookback: { date: "2024-03-29", id: xz-utils-backdoor-2024 }   # 過去の出来事のときだけ
 foundationId: hilbert-program   # foundations のときだけ
 sources:

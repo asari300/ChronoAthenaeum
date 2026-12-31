@@ -14,6 +14,7 @@ import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
 import { ankiText, deckPath } from '../lib/cards.mjs';
 import { lessonDeck, lessonProblems, loadSyllabus } from '../lib/lessons.mjs';
+import { aboutLinks, areaOf, checkMap, layout, loadOntology, similarPages } from '../lib/map.mjs';
 import { ROOT } from '../lib/stacks.mjs';
 import { trackOf } from '../lib/tracks.mjs';
 import { bare } from '../scripts/ipa.mjs';
@@ -515,4 +516,32 @@ test('語学と趣味: 置き場所、くり返し、利用条件', () => {
 	assert.match(text, /済 0 \/ 蒐集 0/);
 	assert.match(text, /## 語学\n\nこの週の課は1件です。理解度の平均は 2\.0（1件）/);
 	assert.match(text, /## 趣味\n\nこの週の記事は1件です。/);
+});
+
+test('オントロジーマップ: 点と線の検査、記事とのつながり、文章の近さ', () => {
+	const src = { title: '出典', url: 'https://example.com/a' };
+	const node = (id, extra = {}) => ({ file: 'map/nodes/x.yaml', data: { id, type: 'figure', ja: id, field: 'ケルト神話', note: '説明です。', source: src, ...extra } });
+	const line = (to, rel = 'role') => ({ rel, to, status: 'disputed', note: '根拠です。', sources: [src] });
+	const good = [node('lugh', { ja: 'ルー', names: ['Lugh'], links: [line('sun-deity')] }), node('sun-deity', { type: 'motif', ja: '太陽神' })];
+	assert.deepEqual(checkMap(good).errors, []);
+	const bad = (list, re) => assert.ok(checkMap(list).errors.some((e) => re.test(e)), String(re));
+	bad([node('a', { links: [line('nowhere')] })], /nowhere がありません/);
+	bad([...good, node('alone')], /線が1本もありません/);
+	bad([...good, node('lugh', { links: [line('sun-deity')] })], /同じ id/);
+	bad([node('a', { links: [line('b', 'parallel_to')] }), node('b', { links: [line('a', 'parallel_to')] })], /2本あります/);
+	bad([node('a', { links: [{ ...line('b'), sources: [] }] }), node('b')], /sources/);
+	assert.ok(checkMap(good, [{ file: 'x.md', data: { about: ['nope'] } }]).errors.length === 1);
+
+	const { nodes } = checkMap(good);
+	const got = aboutLinks(nodes, [{ id: 'p', title: '太陽神をめぐる話', tags: ['lugh'], about: [] }, { id: 'q', title: 'Lughnasadh', tags: [] }]);
+	assert.deepEqual(got.map((x) => [x.page, x.node, x.by]), [['p', 'lugh', 'tag'], ['p', 'sun-deity', 'text']]);
+	assert.equal(areaOf('ケルト神話', loadOntology()), 'myth');
+
+	const docs = [['a', [['竜', 3], ['剣', 1]]], ['b', [['竜', 2], ['剣', 2]]], ['c', [['格子', 3], ['流体', 1]]], ['d', [['格子', 1]]]].map(([id, words]) => ({ id, words }));
+	const near = similarPages(docs);
+	assert.equal(near[0][0][0], 'b');
+	assert.ok(!near[0].some(([id]) => id === 'c'));
+	const xy = () => layout([{ area: 'myth' }, { area: 'ai' }, { area: 'myth' }], [[0, 2]], { myth: {}, ai: {} });
+	assert.deepEqual(xy(), xy());
+	assert.ok(xy().flat().every(Number.isFinite));
 });

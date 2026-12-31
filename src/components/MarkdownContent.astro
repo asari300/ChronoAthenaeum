@@ -56,6 +56,7 @@ if ((level === 'weekly' || level === 'monthly') && data.period) {
 )}
 <div class="sl-markdown-content"><slot /></div>
 {level === 'lesson' && <Lesson doc={entry} />}
+{(level === 'topic' || level === 'story') && <p class="cs-origin not-content"><a href={`${href('map')}#p/${id}`}>つながりを地図で見る</a></p>}
 {level === 'day' && <DayOverview date={data.date!} />}
 {topics.length > 0 && (
 	<section class="cs-task not-content" aria-labelledby="cs-topics">

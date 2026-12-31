@@ -47,6 +47,7 @@ story:
   id: scp-173            # 話の目印。英小文字、数字、ハイフン。例: yamata-no-orochi、death-of-chiron
   nature: fiction        # plan の nature のどれか。fiction / myth / folklore / netlore
 tags: [短い語]
+about: [scp-173]         # 地図の点。map.md。無ければ省く
 sources:
   - { title: 作品か文献の題, url: https://…, publisher: 掲載元, retrieved: "2026-12-31T19:20:00Z", countries: [INT] }
 ```

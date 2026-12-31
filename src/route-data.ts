@@ -43,6 +43,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 
 	route.sidebar = some(
 		link('最新', href('')),
+		link('オントロジーマップ', href('map')),
 		group(date ? shortDate(date) : 'まだ記録がありません', dayEntries),
 		group('ほかの日', lib.days.filter((d) => d.data.date !== date).slice(0, 7).map((d) => link(shortDate(d.data.date!), href(d.id)))),
 		group('週と月のまとめ', [

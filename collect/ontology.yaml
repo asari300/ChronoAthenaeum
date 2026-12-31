@@ -1,0 +1,69 @@
+# オントロジーマップで使う、点の種類と線の種類。点と線の中身は WanderersStacks/map/nodes/*.yaml に置く。
+# 書き方は collect/prompts/map.md。ここに無い種類は検査で止まる。
+
+types:
+  figure: 神・人物・怪物
+  person: 実在の人
+  motif: モチーフ
+  story: 話
+  work: 論文・作品
+  method: 手法・概念
+  software: ソフト
+  language: プログラミング言語
+  standard: 規格・形式
+  model: 学習済みモデル
+  product: 製品
+  org: 組織
+  event: 出来事
+  place: 場所
+
+# 線のまとまり。画面で絞り込む単位で、この順に並ぶ。
+groups:
+  kin: 系譜と関わり
+  role: 役割とモチーフ
+  like: 似ているもの
+  origin: 由来と影響
+  use: 使う・実装する
+  part: 一部と種類
+  about: 記事
+
+# out: A から見た B の立場。in: B から見た A の立場。
+relations:
+  role: { out: 役割・モチーフ, in: 当てはまるもの, group: role }
+  parent_of: { out: 子, in: 親, group: kin }
+  spouse_of: { out: 配偶, in: 配偶, group: kin }
+  sibling_of: { out: きょうだい, in: きょうだい, group: kin }
+  slays: { out: 倒した相手, in: 倒した者, group: kin }
+  fights: { out: 戦った相手, in: 戦った相手, group: kin }
+  teaches: { out: 弟子, in: 師, group: kin }
+  same_as: { out: 同じとされる, in: 同じとされる, group: like }
+  parallel_to: { out: よく似た話, in: よく似た話, group: like }
+  analogous_to: { out: 同じ形の考え方, in: 同じ形の考え方, group: like }
+  alternative_to: { out: 比べられるもの, in: 比べられるもの, group: like }
+  derives_from: { out: もとになったもの, in: ここから生まれたもの, group: origin }
+  influenced_by: { out: 影響を受けたもの, in: 影響を与えたもの, group: origin }
+  builds_on: { out: 土台, in: 発展させたもの, group: origin }
+  proposed_in: { out: 提案された論文, in: 提案したもの, group: origin }
+  made_by: { out: 作り手, in: 作ったもの, group: origin }
+  caused_by: { out: 原因, in: 引き起こしたこと, group: origin }
+  fixes: { out: 直した問題, in: 直したもの, group: origin }
+  uses: { out: 使っているもの, in: 使われている所, group: use }
+  implements: { out: 実装している規格・手法, in: 実装しているもの, group: use }
+  part_of: { out: 全体, in: 含まれるもの, group: part }
+  special_case_of: { out: 一般の形, in: 特別な場合, group: part }
+  appears_in: { out: 出てくる話, in: 登場するもの, group: part }
+
+# 線の確かさ
+status:
+  attested: 出典にそのとおり書いてある
+  interpretation: 研究者や解説者の見方
+  disputed: 主張はあるが、異論がある
+
+# 分野を大きくまとめた色分け。fields に無い分野は other になる。
+areas:
+  myth: { label: 神話, fields: [神話, 叙事詩, 英雄伝説, モチーフ, 比較神話学, 仏教] }
+  lore: { label: 民間伝承とネットロア, fields: [ネットロア, 民俗学, 民間伝承, 日本史] }
+  ai: { label: AI とロボット, fields: [言語モデル, 機械学習, 自然言語処理, コンピュータビジョン, Physical AI, 言語学, 神経科学, GPU, 測量] }
+  sim: { label: 解析と物理, fields: [物理, 伝熱, 流体, 数値, 連成, ソフト, 数学, 統計, 確率, 建築, 制御, 電気, 金融工学, 前後処理, 情報理論, 計算理論] }
+  code: { label: 言語と道具, fields: [プログラミング, Python, ウェブ開発, データ処理, MineCraft, 電子工作, スマートホーム, セキュリティ, 並行計算, 端末ソフト, オペレーティングシステム] }
+  other: { label: そのほか, fields: [] }

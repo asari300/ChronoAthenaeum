@@ -9,6 +9,7 @@ import { backfilledDays } from '../lib/backfill.mjs';
 import { addDays, dayStart, weekRange } from '../lib/dates.mjs';
 import { brokenCards, deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
 import { mathml } from '../lib/math.mjs';
+import { checkMap, readNodes } from '../lib/map.mjs';
 import { lessonDecks, lessonProblems, loadSyllabus } from '../lib/lessons.mjs';
 import { readRatings, readStudy } from '../lib/ratings.mjs';
 import { groupId, readingChars, readingMinutes } from '../lib/reading.mjs';
@@ -233,6 +234,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		if (d.error) errors.push(`deep: ${d.key}: ${d.error}`);
 		if (!pages.some((p) => p.id === d.key && p.data.level === 'topic')) errors.push(`deep: ${d.key}: 元のトピックがありません`);
 	}
+	errors.push(...checkMap(readNodes(), pages).errors);
 	if (errors.length) {
 		console.error(`${errors.length} 件の問題があります\n- ${errors.join('\n- ')}`);
 		process.exit(1);

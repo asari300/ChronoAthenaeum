@@ -1,8 +1,8 @@
 // 単語分析のノートブックが読むデータ。トピックごとの言葉と回数。
 import { OPENNESS, countryName, topicCountries } from '../../../lib/origin.mjs';
 import { AXES, starsOf } from '../../../lib/rating-key.mjs';
-import { countWords } from '../../../lib/words.mjs';
 import { library, ratings, taskOf } from '../../lib/library';
+import { wordsOf } from '../../lib/map';
 
 export async function GET() {
 	const [lib, saved] = [await library(), await ratings()];
@@ -17,7 +17,7 @@ export async function GET() {
 			lookback: !!t.data.lookback,
 			openness: OPENNESS[t.data.openness ?? 'unknown'],
 			stars: Object.fromEntries(AXES.map((x) => [x.id, starsOf(byKey.get(t.id), x.id)])),
-			words: await countWords(`${t.data.title}\n${t.data.summary ?? ''}\n${t.body ?? ''}`),
+			words: await wordsOf(t),
 		})),
 	);
 	return new Response(JSON.stringify({ axes: AXES, topics }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
