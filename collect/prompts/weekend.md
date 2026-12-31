@@ -10,7 +10,7 @@
 
 ## 手順
 
-1. ChronoAthenaeum で `npm ci` を実行し、WanderersStacks の最新の `main` を用意する。
+1. ChronoAthenaeum で `npm ci --ignore-scripts` を実行し、WanderersStacks の最新の `main` を用意する。
 2. `npm run ratings:week` を実行する。`ratings/weekly/<週>.md` に、済と蒐集の件数、テーマごとの平均、コメント、未採点の一覧が入る。
 3. そのファイルの「所見」の欄（`commentary:start` と `commentary:end` の間）を、300字までで書く。
    - ☆が高かったものに共通する点

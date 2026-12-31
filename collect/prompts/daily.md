@@ -13,7 +13,7 @@
 
 ## 手順
 
-1. ChronoAthenaeum で `npm ci` を実行し、WanderersStacks の最新の `main` を用意する。サブモジュールとして取れないときは、別に取得した場所を環境変数 `WANDERERS_STACKS` で指す。
+1. ChronoAthenaeum で `npm ci --ignore-scripts` を実行し、WanderersStacks の最新の `main` を用意する。サブモジュールとして取れないときは、別に取得した場所を環境変数 `WANDERERS_STACKS` で指す。
 2. `node scripts/plan.mjs` を実行する。その日のテーマ、見る期間（`since` から `until`）、件数（`topics`）、まとめ（`digests`）、学習カードの依頼（`study`）、最近使った URL が出る。
    - `alreadyWritten` が true のテーマは飛ばす。
 3. テーマごとに調べる。一次情報（公式発表、リリース、論文、リポジトリ）を先に見る。
