@@ -1,5 +1,6 @@
 // 蒐集物の検査。形、URL、取得日時、全文転載の許諾、埋め込み HTML を確かめる。
 //   node scripts/validate.mjs
+import { readDeep } from '../lib/deep.mjs';
 import path from 'node:path';
 import { z } from 'astro/zod';
 import { weekRange } from '../lib/dates.mjs';
@@ -11,12 +12,12 @@ import { FULLTEXT_LICENSES, stackFields } from '../lib/schema.mjs';
 import { STACKS, loadFoundations, loadTasks, readPages } from '../lib/stacks.mjs';
 
 const REQUIRED = {
-	day: ['title', 'date', 'summary'],
-	task: ['title', 'date', 'task', 'summary', 'status'],
-	topic: ['title', 'date', 'task', 'summary', 'impact', 'impactReason', 'certainty', 'sources'],
-	origin: ['title', 'date', 'task', 'original'],
-	weekly: ['title', 'summary', 'period'],
-	monthly: ['title', 'summary', 'period'],
+	day: ['title', 'model', 'date', 'summary'],
+	task: ['title', 'model', 'date', 'task', 'summary', 'status'],
+	topic: ['title', 'model', 'date', 'task', 'summary', 'impact', 'impactReason', 'certainty', 'openness', 'sources'],
+	origin: ['title', 'model', 'date', 'task', 'original'],
+	weekly: ['title', 'model', 'summary', 'period'],
+	monthly: ['title', 'model', 'summary', 'period'],
 	ratings: ['title', 'summary', 'period'],
 };
 
@@ -142,6 +143,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	} catch (error) {
 		errors.push(`ratings/items: ${error.message}`);
 	}
+	const deep = readDeep(STACKS);
+	for (const d of deep) {
+		if (d.error) errors.push(`deep: ${d.key}: ${d.error}`);
+		if (!pages.some((p) => p.id === d.key && p.data.level === 'topic')) errors.push(`deep: ${d.key}: 元のトピックがありません`);
+	}
 	if (errors.length) {
 		console.error(`${errors.length} 件の問題があります\n- ${errors.join('\n- ')}`);
 		process.exit(1);
@@ -149,7 +155,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	const count = (level) => pages.filter((p) => p.data.level === level).length;
 	console.log(
 		pages.length
-			? `検査に通りました: ${path.basename(STACKS)} 日 ${count('day')}・タスク ${count('task')}・トピック ${count('topic')}・原文 ${count('origin')}・学習カード ${decks.length}`
+			? `検査に通りました: ${path.basename(STACKS)} 日 ${count('day')}・タスク ${count('task')}・トピック ${count('topic')}・原文 ${count('origin')}・学習カード ${decks.length}・動くスライド ${deep.length}`
 			: '蒐集物がまだありません。git submodule update --init を実行しましたか？',
 	);
 	const latest = pages.filter((p) => p.data.level === 'day').at(-1)?.data.date;

@@ -1,5 +1,6 @@
 ---
 import { href, sectionOf, shortDate, taskOf, type Doc } from '../lib/library';
+import { OPENNESS, countryName, topicCountries } from '../../lib/origin.mjs';
 import Impact from './Impact.astro';
 import Rating from './Rating.astro';
 interface Props { topic: Doc; showTask?: boolean; showDate?: boolean }
@@ -12,6 +13,8 @@ const { data } = topic;
 		{showTask && <span>{taskOf(data.task)?.label}</span>}
 		{sectionOf(data.task, data.section) && <span>{sectionOf(data.task, data.section)}</span>}
 		<Impact value={data.impact} />
+		<span>{topicCountries(data.sources).map(countryName).join('・')}</span>
+		{data.openness && <span>{OPENNESS[data.openness]}</span>}
 	</p>
 	<h3><a href={href(topic.id)}>{data.title}</a></h3>
 	<p class="cs-summary">{data.summary}</p>

@@ -2,7 +2,7 @@
 
 技術とニュースを毎朝集め、読み、採点し、学び直すための個人用サイトです。Astro Starlight と Nord テーマで作っています。
 
-このリポジトリは**機能だけ**を持ちます。集めた文章、採点、コメント、学習カードは、非公開のサブモジュール `WanderersStacks` にあります。
+このリポジトリは**機能だけ**を持ちます。集めた文章、採点、コメント、学習カード、動くスライドは、非公開のサブモジュール `WanderersStacks` にあります。
 
 ## ページの階層
 
@@ -10,9 +10,11 @@
 
 トピックのページで☆を押すと、すぐに保存されます。「学習カードにする」を押すと、次の朝の回で四択のカードができます。カードは Anki にも読み込めます。
 
+週、月、これまでの統計では、分野、出どころの国、公開の度合い、書いたモデルごとに、件数と☆を見られます。「よく出る言葉」は marimo のノートブックで、ブラウザの中だけで動きます。土曜と日曜の基盤技術には、marimo と manim で作った動くスライドが付きます。
+
 ## 手元で動かす
 
-Node.js 22.12 以降が要ります。
+Node.js 22.23.4 以降が要ります。
 
 ```sh
 git clone --recurse-submodules https://github.com/asari300/ChronoAthenaeum.git
@@ -33,12 +35,14 @@ npm run update-site  # 採点を送り、最新の蒐集物を取り込んで組
 | `scripts/validate.mjs` | 蒐集物の検査。通らなければ組み立てない |
 | `scripts/summarize-ratings.mjs` | 週末の採点まとめ |
 | `src/`、`lib/` | サイトの表示と、共通の処理 |
+| `lab/` | 単語の分析（marimo）。書き出しは `npm run lab` |
 | `worker/` | Cloudflare の入口。本人のログインを確かめ、採点を書き込む |
-| `docs/` | [Cloudflare の準備](docs/cloudflare.md)、[定期実行の登録](docs/routines.md) |
+| `docs/` | [Cloudflare の準備](docs/cloudflare.md)、[定期実行の登録](docs/routines.md)、[動くスライド](docs/deep.md) |
 
 ## 公開の親に入れないもの
 
-- 集めた文章、採点、コメント、学習カード
+- 集めた文章、採点、コメント、学習カード、動くスライド
+- 分析ノートブックの実行結果（`npm run lab` は実行せずに書き出す）
 - 組み立てたサイト（`dist/`）
 - トークン、メールアドレス、Cloudflare の識別子
 

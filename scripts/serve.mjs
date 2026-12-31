@@ -4,13 +4,14 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { byteRange } from '../lib/range.mjs';
 import { ratingsHandler } from '../lib/ratings-api.mjs';
 import { ROOT, STACKS } from '../lib/stacks.mjs';
 
 const TYPES = {
 	'.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
 	'.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp',
-	'.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
+	'.ico': 'image/x-icon', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.wasm': 'application/wasm', '.xml': 'application/xml', '.txt': 'text/plain; charset=utf-8',
 };
 
 export function createServer({ dist = path.join(ROOT, 'dist'), stacksDir = STACKS, extraHosts = [] } = {}) {
@@ -33,13 +34,18 @@ export function createServer({ dist = path.join(ROOT, 'dist'), stacksDir = STACK
 		const found = fs.statSync(file, { throwIfNoEntry: false })?.isFile();
 		const send = found ? file : path.join(dist, '404.html');
 		if (!fs.existsSync(send)) return void res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('先に npm run build を実行してください');
-		res.writeHead(found ? 200 : 404, {
+		const { size } = fs.statSync(send);
+		const range = found && send.endsWith('.mp4') ? byteRange(req.headers.range, size) : undefined;
+		if (range === null) return void res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
+		res.writeHead(range ? 206 : found ? 200 : 404, {
+			...(send.endsWith('.mp4') ? { 'accept-ranges': 'bytes' } : {}),
+			...(range ? { 'content-range': `bytes ${range.start}-${range.end}/${size}`, 'content-length': range.end - range.start + 1 } : {}),
 			'content-type': TYPES[path.extname(send)] ?? 'application/octet-stream',
 			'cache-control': pathname.startsWith('/_astro/') ? 'max-age=31536000, immutable' : 'no-cache',
 			'x-content-type-options': 'nosniff',
 		});
 		if (req.method === 'HEAD') return void res.end();
-		fs.createReadStream(send).on('error', () => res.destroy()).pipe(res);
+		fs.createReadStream(send, range).on('error', () => res.destroy()).pipe(res);
 	});
 }
 

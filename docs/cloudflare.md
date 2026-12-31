@@ -8,7 +8,7 @@ GitHub Pages は使いません。非公開で配れるのは GitHub Enterprise 
 
 - すべての要求が、先に `worker/index.ts` を通ります。Access の署名、宛先、メールアドレスのどれかが合わなければ 403 を返します。設定が終わるまでは、だれにも何も見えません。
 - `workers.dev` でも独自ドメインでも同じ検査をします。プレビュー用の URL は作りません。
-- 組み立ては非公開の WanderersStacks の Actions で行います。
+- 組み立ては、非公開の WanderersStacks の Actions から、自分のランナーで行います。
 
 ## 準備（最初の1回）
 
@@ -26,13 +26,29 @@ GitHub Pages は使いません。非公開で配れるのは GitHub Enterprise 
    | `GITHUB_TOKEN` | GitHub の fine-grained token。対象は WanderersStacks だけ、権限は Contents の Read and write だけ |
 
 5. **配信用のトークン:** Cloudflare で「Edit Cloudflare Workers」のひな型から API トークンを作ります。WanderersStacks の Settings → Secrets and variables → Actions に、`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を Secret として入れます。
-6. **開始:** 同じ画面の Variables に `CLOUDFLARE_READY` を `1` で作り、Actions の `deploy` を手で1回動かします。
+6. **ランナー:** 下の「自分のランナー」を済ませます。
+7. **開始:** 同じ画面の Variables に `CLOUDFLARE_READY` を `1` で作り、Actions の `deploy` を手で1回動かします。
 
-### GitHub Actions が使えないとき
+### 自分のランナー
 
-2026年12月31日の時点では、非公開リポジトリの Actions が「支払いの失敗、または利用上限」を理由に始まりませんでした。GitHub の Settings → Billing & plans で、どちらなのかを確かめてください。無料の枠を使い切っただけなら、次の月の枠で動きます。
+配信の処理は、目印が `self-hosted`、`linux`、`chrono` のランナーで動きます。WanderersStacks の Settings → Actions → Runners → New self-hosted runner に出る手順で登録し、追加のラベルを聞かれたら `chrono` と入れます。
 
-それまでは、手元から配信できます。1〜4の準備が済んだら、`npx wrangler login` のあとに次を実行します。
+**登録するのは WanderersStacks だけです。** 公開の ChronoAthenaeum に登録すると、他人の pull request に含まれる処理が、そのパソコンで動くおそれがあります（[GitHub の注意](https://docs.github.com/en/actions/reference/security/secure-use)）。
+
+| 必要なもの | 条件 |
+| --- | --- |
+| OS | 64ビットの Linux（x64 か ARM64）。glibc 2.35 以上。Raspberry Pi OS は 12（Bookworm）以降、Ubuntu は 22.04 以降。WSL2 も可 |
+| git | 2.30 以上。SHA-256 形式のリポジトリを扱うため |
+| ランナー | 2.327.1 以上。ふだんは自動で更新される |
+| Node.js | 入れなくてよい。処理の中で 24 を取り寄せる |
+| 空き容量 | 2GB ほど |
+| 通信 | 外向きの HTTPS だけ。GitHub、npm、Cloudflare に届くこと。外から入る穴は開けない |
+
+朝5時から6時に電源が入っているようにします。止まっていた分は、24時間以内に起動すれば順番に動きます。
+
+### ランナーを使わないとき
+
+手元からも配信できます。1〜4の準備が済んだら、`npx wrangler login` のあとに次を実行します。
 
 ```sh
 npm run update-site && npm run deploy
@@ -49,8 +65,10 @@ npm run update-site && npm run deploy
 | --- | --- | --- |
 | Worker の要求 | 1日に数百回 | 1日10万回 |
 | サイトのファイル | 1日に約50個ずつ増える | 1つの版で2万個 |
-| GitHub Actions | 1回1〜2分、月に約60分 | 非公開リポジトリは月2,000分 |
+| GitHub Actions | 毎朝1回 | 自分のランナーで動かす分は、月2,000分の枠を使わない |
 
 ファイル数は、1年ほどで上限に近づきます。その前に、古い年を別に分けます。
+
+自分のランナーにも1分ごとの料金をかける案が2025年12月に出ましたが、延期され、2026年12月末の時点では無料です。
 
 GitHub の token には期限があります。切れると採点の保存だけが止まり、採点は端末に残ります。

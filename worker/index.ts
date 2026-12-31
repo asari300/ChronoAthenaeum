@@ -1,7 +1,8 @@
 // Cloudflare 側の入口。ログイン済みの本人にだけサイトを返し、採点を WanderersStacks に書き込む。
 // どの URL（workers.dev、プレビュー、独自ドメイン）でも、Access の署名を確かめられなければ何も返さない。
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
-import { normalizeRating, ratingFile, ratingPath } from '../lib/rating-key.mjs';
+import { byteRange } from '../lib/range.mjs';
+import { newer, normalizeRating, parseRating, ratingFile, ratingPath } from '../lib/rating-key.mjs';
 
 export interface Env {
 	ASSETS: { fetch: typeof fetch };
@@ -22,7 +23,7 @@ const SECURITY = {
 	'x-robots-tag': 'noindex, nofollow',
 	'x-content-type-options': 'nosniff',
 	'referrer-policy': 'no-referrer',
-	'x-frame-options': 'DENY',
+	'x-frame-options': 'SAMEORIGIN',
 };
 const json = (status: number, body: unknown) =>
 	new Response(JSON.stringify(body), { status, headers: { ...SECURITY, 'content-type': 'application/json; charset=utf-8' } });
@@ -61,7 +62,7 @@ async function readOne(github: GitHub, key: string) {
 	if (res.status === 404) return undefined;
 	if (!res.ok) throw new Error(`GitHub から読めませんでした（${res.status}）`);
 	const file = (await res.json()) as { sha: string; content: string };
-	return { sha: file.sha, rating: normalizeRating(JSON.parse(decode(file.content))) };
+	return { sha: file.sha, rating: parseRating(decode(file.content)) };
 }
 
 async function writeOne(github: GitHub, input: unknown) {
@@ -69,7 +70,7 @@ async function writeOne(github: GitHub, input: unknown) {
 	for (let attempt = 0; attempt < 4; attempt++) {
 		const old = await readOne(github, rating.key);
 		// 古い端末の未送信分が、新しい採点を上書きしないようにする。
-		if (old && old.rating.updatedAt > rating.updatedAt) return old.rating;
+		if (old && newer(old.rating, rating) !== rating) return old.rating;
 		const res = await github(`/contents/${ratingPath(rating.key)}`, {
 			method: 'PUT',
 			body: JSON.stringify({ message: '採点を保存', content: encode(ratingFile(rating)), sha: old?.sha }),
@@ -125,6 +126,18 @@ export default {
 		const headers = new Headers(res.headers);
 		for (const [k, v] of Object.entries(SECURITY)) headers.set(k, v);
 		if (pathname.startsWith('/_astro/')) headers.set('cache-control', 'private, max-age=31536000, immutable');
+		if (pathname.endsWith('.mp4') && res.status === 200) {
+			headers.set('accept-ranges', 'bytes');
+			if (request.headers.has('range')) {
+				const body = await res.arrayBuffer();
+				const range = byteRange(request.headers.get('range'), body.byteLength);
+				headers.delete('content-length');
+				if (range === null) return new Response(null, { status: 416, headers: { ...SECURITY, 'content-range': `bytes */${body.byteLength}` } });
+				if (!range) return new Response(body, { status: 200, headers });
+				headers.set('content-range', `bytes ${range.start}-${range.end}/${body.byteLength}`);
+				return new Response(body.slice(range.start, range.end + 1), { status: 206, headers });
+			}
+		}
 		return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
 	},
 };

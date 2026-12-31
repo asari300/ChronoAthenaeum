@@ -64,7 +64,7 @@ test('採点を GitHub に書き、重なったら読み直す', async () => {
 	assert.equal(got.ratings[0].study, true);
 
 	await put({ key: KEY, stars: 1, updatedAt: '2026-12-31T01:00:00Z' }); // 古い採点は捨てる
-	assert.equal(JSON.parse(Buffer.from(file.content, 'base64').toString()).stars, 4);
+	assert.match(Buffer.from(file.content, 'base64').toString(), /^stars: 4$/m);
 
 	assert.equal((await put({ key: KEY, stars: 3 }, { origin: 'https://evil.example' })).status, 403);
 	assert.equal((await put({ key: '../../x', stars: 3 })).status, 400);

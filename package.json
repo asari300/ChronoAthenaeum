@@ -15,7 +15,9 @@
     "update-site": "node scripts/update.mjs",
     "ratings:week": "node scripts/summarize-ratings.mjs",
     "test": "node --test \"tests/*.test.mjs\"",
-    "deploy": "wrangler deploy"
+    "deploy": "wrangler deploy",
+    "deep": "node scripts/deep.mjs",
+    "lab": "node scripts/export-lab.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",
@@ -23,6 +25,7 @@
     "astro": "^7.5.5",
     "jose": "^6.3.1",
     "katex": "^0.19.6",
+    "kuromoji": "^0.1.2",
     "starlight-theme-nord": "^0.1.4",
     "yaml": "^2.9.1"
   },

@@ -48,7 +48,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 			...lib.monthly.slice(0, 3).map((d) => link(d.data.title, href(d.id))),
 		]),
 		group('分野から探す', [link('すべての収集テーマ', href('tasks')), ...tasks.map((t) => link(t.label, href(`tasks/${t.id}`)))], !here.startsWith(href('tasks'))),
-		group('採点と学習', [link('採点の一覧', href('ratings')), ...lib.ratingWeeks.slice(0, 4).map((d) => link(d.data.title, href(d.id))), link('学習カード', href('study'))]),
+		group('採点・学習・分析', [link('採点の一覧', href('ratings')), ...lib.ratingWeeks.slice(0, 4).map((d) => link(d.data.title, href(d.id))), link('学習カード', href('study')), link('これまでの統計', href('stats')), link('よく出る言葉', href('words'))]),
 	);
 
 	// 前後のページ: 日は前後の日、トピックは同じタスクの中を移動する。

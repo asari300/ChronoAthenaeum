@@ -25,11 +25,14 @@
 5. ファイルを書く。形は下の見本と、直近の日のファイルに合わせる。
 6. `digests` があれば、日々の記録を読み直して週か月のまとめを書く。新しい調べ物はしない。
 7. `study` があれば、学習カードを作る。
-8. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は12〜16分に収める。
-9. WanderersStacks で `git add days digests cards` のあとにコミットし、`main` に送る。文は `蒐集: YYYY-MM-DD`。
+8. `deepDive` が true（土曜と日曜）なら、その日の `foundations` を動くスライドにもする。作り方は `docs/deep.md`。
+   - 入れてよいのは、そこに書かれた apt の4つと、`lab/requirements.txt` の2つだけ。
+   - 5時20分までに準備か書き出しが終わらなければ、スライドは作らない。`deep/` に途中のものを残さず、終わりの報告に書く。
+9. ChronoAthenaeum で `npm run build` を実行する。問題が出たら直す。読む量は12〜16分に収める。
+10. WanderersStacks で `git add days digests cards deep` のあとにコミットし、`main` に送る。文は `蒐集: YYYY-MM-DD`。
    - 送る前に `git pull --rebase origin main` を実行する。夜の間に採点が入ることがある。
    - 途中のブランチや pull request は作らない。強制的な上書き（force push）はしない。
-10. 5時40分になっても終わらないテーマは `status: failed` にして理由を書き、できた分を送る。次の回が同じ期間から見直す。
+11. 5時40分になっても終わらないテーマは `status: failed` にして理由を書き、できた分を送る。次の回が同じ期間から見直す。
 
 ## 書き方
 
@@ -39,6 +42,24 @@
 - 見出しは `##` から。HTML と画像は使えない。数式は `$…$` と `$$…$$`。
 - `impact` は世の中への影響の見立て。5 = 分野の前提が変わる、4 = 多くの人の選択が変わる、3 = その分野の人は知っておくとよい、2 = 使っている人だけ、1 = 記録として。毎日の最高点を5にそろえない。
 
+## 国、公開の度合い、書いたモデル
+
+- **国（`countries`）:** 出典ごとに、内容を作った側の国を書く。2文字の国コードで、複数でもよい。
+  - 企業や機関の発表: 本社や本部のある国。
+  - 論文: 著者の所属機関の国を、著者の並びの順に。
+  - オープンソース: 開発を主導する団体の国。国際的な団体なら `INT`。
+  - 記事や紹介（`kind: secondary`）: 掲載元の国。統計には数えない。
+  - 掲載サイト（arXiv、GitHub、Hugging Face）の国ではない。出典か公式サイトで確かめられなければ `不明` とし、名前や言語から推し量らない。
+- **公開の度合い（`openness`）:** 取り上げた技術そのものについて書く。
+  - `open`: OSI が認めた利用条件、または同じくらい自由な条件で、本体が公開されている。
+  - `restricted`: 中身は見られるが、用途や規模に制限がある（独自条件の重みなど）。
+  - `proprietary`: 中身が公開されていない。公開の予告だけのものも含む。
+  - `concept`: 理論や手法で、特定の製品や実装ではない。
+  - `unknown`: 確かめられない。
+- **書いたモデル（`model`）:** `plan.mjs` が出す `model` をそのまま写す。すべての記事と `deep.yaml` に要る。
+  - 値は `Claude/Sonnet5.6` や `Gemini/Neon` のような「提供元/モデル」。利用者が WanderersStacks の `writer.yaml` に書いたもの。このファイルは変えない。
+  - 設定が無ければ `不明`。自分で推し量って書かない。
+
 ## ファイルの形
 
 日: `days/2027/2027-01-01/index.md`
@@ -47,6 +68,7 @@
 level: day
 title: 2027年1月1日
 date: "2027-01-01"
+model: [不明]         # plan.mjs の model を写す。ほかの種類のファイルにも必ず書く
 summary: 最も大事なことを2〜3文で
 ```
 
@@ -74,6 +96,7 @@ task: llm-news
 section: model        # tasks.yaml に sections があるテーマだけ
 impact: 3
 impactReason: その点にした理由を1〜2文
+openness: open        # open / restricted / proprietary / concept / unknown
 certainty: confirmed  # 一部が未確認なら partial
 summary: カードに出る1〜2文
 tags: [短い語]
@@ -84,6 +107,7 @@ sources:
     publisher: 掲載元
     published: "2026-12-31"      # 分かるときだけ
     retrieved: "2026-12-31T19:20:00Z"   # 取得の道具が保存日時を示したら、その日時
+    countries: [JP]              # 分からなければ [不明]
     kind: primary                # 人づての情報は secondary
 ```
 
@@ -134,4 +158,4 @@ period: { from: "2026-12-28", to: "2027-01-03" }
 
 ## 終わりの報告
 
-1〜3行。取り上げた件数、読む量、確かめられなかったテーマだけを書く。
+1〜3行。取り上げた件数、読む量、確かめられなかったテーマだけを書く。動くスライドを作った日は、その題も書く。

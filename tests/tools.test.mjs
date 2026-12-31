@@ -4,13 +4,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
-import { normalizeRating, ratingPath, readRatings, writeRating } from '../lib/ratings.mjs';
+import { execFileSync } from 'node:child_process';
+import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, syncRatings, writeRating } from '../lib/ratings.mjs';
 import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
 import { DAILY_TOPICS, planFor } from '../scripts/plan.mjs';
 import { createServer } from '../scripts/serve.mjs';
 import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
 import { ankiText, deckPath } from '../lib/cards.mjs';
+import { tally, topicCountries } from '../lib/origin.mjs';
+import { byteRange } from '../lib/range.mjs';
+import { countWords } from '../lib/words.mjs';
 
 const tasks = loadTasks();
 const foundations = loadFoundations();
@@ -54,8 +58,9 @@ test('計画: どの曜日も同じ件数になる', () => {
 	for (let d = 4; d <= 17; d++) {
 		const date = `2027-01-${String(d).padStart(2, '0')}`;
 		const plan = planFor(date, { tasks, foundations, pages: d === 4 ? day : [] });
-		const total = plan.tasks.reduce((n, t) => n + t.topics, 0) + plan.digests.length;
+		const total = plan.tasks.reduce((n, t) => n + t.topics, 0) + plan.digests.length + Number(plan.deepDive);
 		assert.equal(total, DAILY_TOPICS, date);
+		assert.equal(plan.deepDive, [0, 6].includes(new Date(`${date}T00:00:00Z`).getUTCDay()), date);
 	}
 });
 
@@ -98,12 +103,59 @@ test('採点: 形の検査、保存、古い上書きの拒否', async () => {
 	const d = await dir();
 	assert.throws(() => normalizeRating({ key: '../x', stars: 3 }));
 	assert.throws(() => normalizeRating({ key: KEY, stars: 6 }));
-	assert.equal(ratingPath(KEY), 'ratings/items/2026/2026-12-31__llm-news__example.json');
+	assert.equal(ratingPath(KEY), 'ratings/items/2026/2026-12-31__llm-news__example.md');
 	await writeRating(d, { key: KEY, stars: 4, comment: '良い', updatedAt: '2026-12-31T02:00:00Z' });
 	await writeRating(d, { key: KEY, stars: 1, updatedAt: '2026-12-31T01:00:00Z' });
 	const [r] = await readRatings(d);
 	assert.equal(r.stars, 4);
 	assert.equal(r.comment, '良い');
+});
+
+test('採点: frontmatter とコメントの往復', () => {
+	for (const comment of ['', '一行', '複数\n\n---\nの行: "引用"', '- 箇条書き\n# 見出し']) {
+		const r = normalizeRating({ key: KEY, title: 'コロン: と "引用符" と #', impact: 3, stars: 2, study: true, comment, updatedAt: '2026-12-31T02:00:00Z' });
+		assert.deepEqual(parseRating(ratingFile(r)), r);
+	}
+	assert.match(ratingFile(normalizeRating({ key: KEY, stars: 5 })), /^---\nkey: .*\n[\s\S]*stars: 5\n/);
+});
+
+test('採点: 2台で同じ記事を採点しても衝突せず、新しいほうが残る', async () => {
+	const d = await dir();
+	const git = (cwd, ...args) => execFileSync('git', ['-c', 'commit.gpgsign=false', ...args], { cwd, encoding: 'utf8', stdio: 'pipe' });
+	const setup = (name) => {
+		git(d, 'clone', '-q', 'origin.git', name);
+		for (const [k, v] of [['user.name', 'test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) git(path.join(d, name), 'config', k, v);
+		return path.join(d, name);
+	};
+	git(d, 'init', '-q', '--bare', '--object-format=sha256', '-b', 'main', 'origin.git');
+	const a = setup('a');
+	await fs.writeFile(path.join(a, 'README.md'), 'x');
+	git(a, 'add', '.');
+	git(a, 'commit', '-qm', 'first');
+	git(a, 'push', '-q', 'origin', 'HEAD:main');
+	const b = setup('b');
+
+	const other = '2026-12-31/cv-news/other';
+	await writeRating(a, { key: KEY, stars: 2, comment: '先', updatedAt: '2026-12-31T01:00:00Z' });
+	await writeRating(b, { key: KEY, stars: 5, comment: '後', updatedAt: '2026-12-31T02:00:00Z' });
+	await writeRating(b, { key: other, stars: 3, updatedAt: '2026-12-31T02:00:00Z' });
+	// 朝の収集が、間に記事を送る
+	await syncRatings(a);
+	await fs.writeFile(path.join(a, 'article.md'), '記事');
+	git(a, 'add', 'article.md');
+	git(a, 'commit', '-qm', '収集');
+	git(a, 'push', '-q', 'origin', 'HEAD:main');
+	assert.equal(await syncRatings(b), true);
+	assert.equal(await syncRatings(a), false);
+	for (const at of [a, b]) {
+		const got = Object.fromEntries((await readRatings(at)).map((r) => [r.key, [r.stars, r.comment]]));
+		assert.deepEqual(got, { [KEY]: [5, '後'], [other]: [3, ''] });
+		assert.equal(await fs.readFile(path.join(at, 'article.md'), 'utf8'), '記事');
+	}
+	// 採点以外の変更があるときは、勝手に捨てずに止まる
+	await fs.writeFile(path.join(b, 'README.md'), '書きかけ');
+	await assert.rejects(syncRatings(b), /README\.md/);
+	assert.equal(await fs.readFile(path.join(b, 'README.md'), 'utf8'), '書きかけ');
 });
 
 test('サーバー: 保存でき、よそのサイトとフォルダの外は拒む', async () => {
@@ -152,20 +204,48 @@ test('検査: 危ない本文と、許諾の無い全文転載を止める', () 
 
 	const at = '2026-12-31T00:00:00Z';
 	const src = { title: 't', url: 'https://example.com/a', retrieved: at };
-	const base = { date: '2026-12-31', title: 't', summary: 's' };
+	const cited = { ...src, countries: ['JP', 'INT'] };
+	const base = { date: '2026-12-31', title: 't', summary: 's', model: ['Gemini/Neon'] };
 	const file = (id, data, body = '') => ({ file: `days/2026/${id}.md`, id, data, body });
 	const pages = [
 		file('2026-12-31', { level: 'day', ...base }),
 		file('2026-12-31/llm-news', { level: 'task', task: 'llm-news', status: 'ok', checkedUntil: at, ...base }),
-		file(KEY, { level: 'topic', task: 'llm-news', section: 'model', impact: 3, impactReason: 'r', certainty: 'confirmed', sources: [src], ...base }),
-		file(`${KEY}/origin`, { level: 'origin', task: 'llm-news', date: '2026-12-31', title: 't', original: { ...src, license: 'CC BY 4.0', fulltext: false } }),
+		file(KEY, { level: 'topic', task: 'llm-news', section: 'model', impact: 3, impactReason: 'r', certainty: 'confirmed', openness: 'open', sources: [cited], ...base }),
+		file(`${KEY}/origin`, { level: 'origin', task: 'llm-news', date: '2026-12-31', title: 't', model: ['不明'], original: { ...src, license: 'CC BY 4.0', fulltext: false } }),
 	];
 	assert.deepEqual(check(pages, { tasks, foundations }), []);
 	const change = (i, patch) => check(pages.map((p, n) => (n === i ? { ...p, data: { ...p.data, ...patch } } : p)), { tasks, foundations });
 	assert.equal(change(3, { original: { ...src, license: '© Example', fulltext: true } }).length, 1);
 	assert.equal(change(2, { section: 'nope' }).length, 1);
+	assert.equal(change(2, { sources: [src] }).length, 1); // 国が無い
+	assert.equal(change(2, { model: undefined }).length, 1);
+	assert.equal(change(2, { model: ['Claude'] }).length, 1);
 	assert.equal(change(2, { head: [{ tag: 'script', content: 'x' }] }).length, 1);
-	assert.equal(change(2, { sources: [{ ...src, url: 'http://example.com/a' }] }).length > 0, true);
+	assert.equal(change(2, { sources: [{ ...cited, url: 'http://example.com/a' }] }).length > 0, true);
+});
+
+test('動画: 一部だけの取り寄せ', () => {
+	assert.deepEqual(byteRange('bytes=0-1', 100), { start: 0, end: 1 });
+	assert.deepEqual(byteRange('bytes=90-', 100), { start: 90, end: 99 });
+	assert.deepEqual(byteRange('bytes=-10', 100), { start: 90, end: 99 });
+	assert.deepEqual(byteRange('bytes=50-500', 100), { start: 50, end: 99 });
+	assert.equal(byteRange('bytes=100-', 100), null);
+	assert.equal(byteRange(null, 100), undefined);
+	assert.equal(byteRange('bytes=0-1,5-6', 100), undefined);
+});
+
+test('統計: 未採点を分け、二次情報の国は数えない', () => {
+	const rows = tally([{ key: 'a', g: ['x'] }, { key: 'b', g: ['x', 'y'] }, { key: 'c', g: ['x'] }], [{ key: 'a', stars: 1 }, { key: 'b', stars: 5 }], (t) => t.g.map((id) => ({ id, label: id })));
+	assert.deepEqual(rows.map((r) => [r.id, r.total, r.unrated, r.sum, r.average]), [['x', 3, 1, 6, 3], ['y', 1, 0, 5, 5]]);
+	assert.deepEqual(topicCountries([{ countries: ['JP'] }, { countries: ['US'], kind: 'secondary' }]), ['JP']);
+	assert.deepEqual(topicCountries([{ countries: ['不明'] }]), ['不明']);
+});
+
+test('言葉: 続く名詞を1語にし、英数字の語を割らない', async () => {
+	const words = Object.fromEntries(await countWords('短絡熱抵抗を直した。OpenFOAM v2612 と `code` と $x^2$ と https://example.com/abc'));
+	assert.equal(words['短絡熱抵抗'], 1);
+	assert.equal(words['OpenFOAM'], 1);
+	assert.equal(words['example.com'], undefined);
 });
 
 test('定義: ID の重複が無い', () => {

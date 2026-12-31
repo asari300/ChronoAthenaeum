@@ -3,16 +3,20 @@
 import { addDays, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
 import { readDecks } from '../lib/cards.mjs';
 import { readRatings } from '../lib/ratings.mjs';
-import { STACKS, loadFoundations, loadTasks, readPages } from '../lib/stacks.mjs';
+import { STACKS, loadFoundations, loadTasks, readPages, writerModel } from '../lib/stacks.mjs';
 
 /** 1日に出すトピックの数。曜日が変わっても読む量がそろうように、ここで配分する。 */
 export const DAILY_TOPICS = 7;
 /** 週や月のまとめを読む手間を、トピック何件分とみるか */
 const DIGEST_COST = 1;
+/** 動くスライドを作る曜日（土、日）。その日の基盤技術を1件、スライドと動画でも説明する。 */
+const DEEP_DAYS = [6, 7];
+/** スライドを読む手間を、トピック何件分とみるか */
+const DEEP_COST = 1;
 /** ニュースに割り当てる順。先に並ぶものから1件ずつ配る。 */
 const NEWS_ORDER = ['llm-news', 'cae-news', 'cv-news', 'minecraft-news'];
 
-export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], now = new Date() }) {
+export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], model = ['不明'], now = new Date() }) {
 	const weekday = isoWeekday(date);
 	const due = (task) => task.schedule.type === 'daily' || task.schedule.days.includes(weekday);
 	const done = new Set(pages.filter((p) => p.data?.level === 'task').map((p) => p.id));
@@ -58,15 +62,21 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 	const fixed = list.filter((t) => !NEWS_ORDER.includes(t.id));
 	const news = NEWS_ORDER.map((id) => list.find((t) => t.id === id)).filter(Boolean);
 	for (const t of list) t.topics = NEWS_ORDER.includes(t.id) ? 0 : 1;
-	let left = Math.max(DAILY_TOPICS - fixed.length - digests.length * DIGEST_COST, 2);
+	const nextFoundation = foundations.find((f) => !used.has(f.id)) ?? null;
+	const deepDive = DEEP_DAYS.includes(weekday) && nextFoundation !== null;
+	let left = Math.max(DAILY_TOPICS - fixed.length - digests.length * DIGEST_COST - (deepDive ? DEEP_COST : 0), 2);
 	for (let i = 0; left > 0 && news.length; i = (i + 1) % news.length, left--) news[i].topics++;
 
 	return {
 		date,
 		until: now.toISOString(),
+		/** 記事の model に書く値。利用者が決めたもので、推測では書かない */
+		model,
 		folder: `days/${date.slice(0, 4)}/${date}`,
 		tasks: list,
-		nextFoundation: foundations.find((f) => !used.has(f.id)) ?? null,
+		nextFoundation,
+		/** true なら、nextFoundation を動くスライドにもする（docs/deep.md） */
+		deepDive,
 		remainingFoundations: foundations.filter((f) => !used.has(f.id)).length,
 		digests,
 		study,
@@ -90,7 +100,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		console.error('日付は 2026-12-31 の形で指定してください');
 		process.exit(1);
 	}
-	const plan = planFor(date, { tasks: loadTasks(), foundations: loadFoundations(), pages: readPages(), ratings: await readRatings(STACKS), decks: readDecks(STACKS) });
+	const plan = planFor(date, { tasks: loadTasks(), foundations: loadFoundations(), pages: readPages(), ratings: await readRatings(STACKS), decks: readDecks(STACKS), model: writerModel() });
 	console.log(JSON.stringify(plan, null, 2));
 	if (date !== todayJst()) console.error(`注意: 今日（${todayJst()}）ではない日付です`);
 }

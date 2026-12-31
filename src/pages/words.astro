@@ -1,0 +1,8 @@
+---
+import StarlightPage from '@astrojs/starlight/components/StarlightPage.astro';
+---
+<StarlightPage frontmatter={{ title: 'よく出る言葉', tableOfContents: false }}>
+	<p>集めた文章に出てくる言葉を数えます。分野や☆で絞ると、その中で多い言葉が変わります。初めて開くときは、準備に数十秒かかります。</p>
+	<iframe class="cs-lab" src="/lab/words/index.html" title="よく出る言葉の分析（marimo）"></iframe>
+	<p><a href="/lab/words/index.html">この分析だけを広く開く</a></p>
+</StarlightPage>
