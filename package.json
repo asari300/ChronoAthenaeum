@@ -14,7 +14,8 @@
     "plan": "node scripts/plan.mjs",
     "update-site": "node scripts/update.mjs",
     "ratings:week": "node scripts/summarize-ratings.mjs",
-    "test": "node --test \"tests/*.test.mjs\""
+    "test": "node --test \"tests/*.test.mjs\"",
+    "deploy": "wrangler deploy"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.4.0",

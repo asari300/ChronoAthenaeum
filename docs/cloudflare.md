@@ -28,6 +28,16 @@ GitHub Pages は使いません。非公開で配れるのは GitHub Enterprise 
 5. **配信用のトークン:** Cloudflare で「Edit Cloudflare Workers」のひな型から API トークンを作ります。WanderersStacks の Settings → Secrets and variables → Actions に、`CLOUDFLARE_API_TOKEN` と `CLOUDFLARE_ACCOUNT_ID` を Secret として入れます。
 6. **開始:** 同じ画面の Variables に `CLOUDFLARE_READY` を `1` で作り、Actions の `deploy` を手で1回動かします。
 
+### GitHub Actions が使えないとき
+
+2026年12月31日の時点では、非公開リポジトリの Actions が「支払いの失敗、または利用上限」を理由に始まりませんでした。GitHub の Settings → Billing & plans で、どちらなのかを確かめてください。無料の枠を使い切っただけなら、次の月の枠で動きます。
+
+それまでは、手元から配信できます。1〜4の準備が済んだら、`npx wrangler login` のあとに次を実行します。
+
+```sh
+npm run update-site && npm run deploy
+```
+
 ## 確かめること
 
 - ログインしていないブラウザで開くと、Access のログイン画面になる。
