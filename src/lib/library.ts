@@ -1,5 +1,6 @@
 // ページどうしのつながり（日 → タスク → トピック → 原文）を1か所で組み立てる。
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { backfilledDays } from '../../lib/backfill.mjs';
 import { labelDate } from '../../lib/dates.mjs';
 import { readDecks } from '../../lib/cards.mjs';
 import { readRatings } from '../../lib/ratings.mjs';
@@ -36,6 +37,8 @@ async function build() {
 	const byId = new Map(docs.map((d) => [d.id, d]));
 	return {
 		byId,
+		/** 日付 → あとから書いた日 */
+		backfilled: backfilledDays(docs) as Map<string, string>,
 		days: at('day').sort(newest),
 		weekly: at('weekly').sort(newest),
 		monthly: at('monthly').sort(newest),

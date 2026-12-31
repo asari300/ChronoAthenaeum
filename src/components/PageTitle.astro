@@ -20,6 +20,7 @@ if (inDay) {
 		if (topic) crumbs.push({ label: topic.data.title, to: href(topic.id) });
 	}
 }
+const madeLater = inDay ? lib.backfilled.get(parts[0]!) : undefined;
 const section = sectionOf(data.task, data.section);
 ---
 
@@ -29,6 +30,7 @@ const section = sectionOf(data.task, data.section);
 	</nav>
 )}
 <h1 id="_top">{data.title}</h1>
+{madeLater && <p class="cs-back-note"><span class="cs-back">あとから作成</span>{eventDate(madeLater)}に、過去の日の分としてまとめました。</p>}
 {data.model && data.level !== 'topic' && <p class="cs-meta"><span>書いたモデル {data.model.join('、')}</span></p>}
 {['weekly', 'monthly'].includes(data.level ?? '') && data.summary && <p class="cs-lead">{data.summary}</p>}
 {data.level === 'topic' && (

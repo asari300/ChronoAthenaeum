@@ -4,7 +4,8 @@ import DayOverview from '../components/DayOverview.astro';
 import DayStatus from '../components/DayStatus.astro';
 import { href, labelDate, library } from '../lib/library';
 const lib = await library();
-const latest = lib.days[0];
+const latest = lib.days.find((d) => !d.data.backfilled) ?? lib.days[0];
+const others = lib.days.filter((d) => d !== latest);
 ---
 <StarlightPage frontmatter={{ title: latest ? labelDate(latest.data.date!) : '黄昏蒐集館', description: '最新の1日分', tableOfContents: false }}>
 	{latest ? (
@@ -14,10 +15,10 @@ const latest = lib.days[0];
 	) : (
 		<p>まだ記録がありません。<code>git submodule update --init</code> で WanderersStacks を取り込んでください。</p>
 	)}
-	{lib.days.length > 1 && (
+	{others.length > 0 && (
 		<h2>これまでの日</h2>
 		<ul class="cs-days">
-			{lib.days.slice(1, 31).map((d) => <li><a href={href(d.id)}>{labelDate(d.data.date!)}</a><span>{d.data.summary}</span></li>)}
+			{others.slice(0, 30).map((d) => <li><a href={href(d.id)}>{labelDate(d.data.date!)}</a><span>{d.data.backfilled && <span class="cs-back">あとから作成</span>} {d.data.summary}</span></li>)}
 		</ul>
 	)}
 </StarlightPage>

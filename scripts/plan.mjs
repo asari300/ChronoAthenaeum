@@ -1,9 +1,10 @@
 // その日に集めるものと、見る期間を JSON で出す。
 //   node scripts/plan.mjs [YYYY-MM-DD]
+//   node scripts/plan.mjs 2026-12-30   過去の日。その日で終わる期間だけを見る（あとから作るページ）
 //   node scripts/plan.mjs --used <URL か言葉>   すでに取り上げていないかを、これまでの全部から探す
 //   node scripts/plan.mjs 2026-12-31 --part 2 --tasks python,rust   同じ日に、選んだテーマだけをもう1回分集める
 import { parseArgs } from 'node:util';
-import { addDays, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
+import { addDays, dayStart, isDate, isoWeek, isoWeekday, previousMonth, todayJst } from '../lib/dates.mjs';
 import { basicCount, readDecks } from '../lib/cards.mjs';
 import { basicsFor } from '../lib/rating-key.mjs';
 import { readRatings } from '../lib/ratings.mjs';
@@ -22,7 +23,20 @@ const NEWS = ['llm-news', 'cae-news', 'cv-news', 'minecraft-news'];
 
 export function planFor(date, { tasks, foundations, pages, ratings = [], decks = [], model = ['不明'], part = 1, only = null, now = new Date() }) {
 	const weekday = isoWeekday(date);
-	const due = (task) => only ? only.includes(task.id) : task.schedule.type === 'daily' || task.schedule.days.includes(weekday);
+	const on = (task, day) => task.schedule.type === 'daily' || task.schedule.days.includes(isoWeekday(day));
+	// 過去の日で、毎朝の回のページが無ければ、あとから作るページ。
+	const today = todayJst(now);
+	const day = pages.find((p) => p.id === date);
+	const past = date < today && (!day || !!day.data?.backfilled);
+	const until = past ? dayStart(addDays(date, 1)) : now.toISOString();
+	// 基盤技術は、その日のニュースではない。先の日の分を使い切らないよう、過去の日では取り上げない。
+	const due = (task) => !(past && task.id === 'foundations') && (only ? only.includes(task.id) : on(task, date));
+	/** 過去の日に見る期間の初め。1つ前の担当の日が終わったところから。 */
+	const windowStart = (task) => {
+		let d = addDays(date, -1);
+		while (!on(task, d)) d = addDays(d, -1);
+		return dayStart(addDays(d, 1));
+	};
 	const done = new Set(pages.filter((p) => p.data?.level === 'task').map((p) => p.id));
 	const has = (id) => pages.some((p) => p.id === id);
 
@@ -38,8 +52,8 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 		return {
 			id: task.id,
 			label: task.label,
-			since: last ? new Date(last).toISOString() : fallback,
-			sinceIs: last ? '前回の続き' : `初回（${task.lookback}日前から）`,
+			since: past ? windowStart(task) : last ? new Date(last).toISOString() : fallback,
+			sinceIs: past ? '1つ前の担当の日の終わり' : last ? '前回の続き' : `初回（${task.lookback}日前から）`,
 			sections: (task.sections ?? []).map((s) => s.id),
 			share: task.share,
 			repos: task.repos ?? [],
@@ -57,7 +71,7 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 
 	// 学習カード。印が付いてまだ無いものは作り、あるものは、未知度が上がって足りなくなった基礎の問題を足す。
 	const made = new Map(decks.map((d) => [d.data?.key, d.data]));
-	const study = only ? [] : ratings.flatMap((r) => {
+	const study = only || past ? [] : ratings.flatMap((r) => {
 		const [deck, basics] = [made.get(r.key), basicsFor(r)];
 		const have = basicCount(deck);
 		if (deck ? basics <= have : !r.study) return [];
@@ -69,12 +83,12 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 	const used = new Set(pages.map((p) => p.data?.foundationId).filter(Boolean));
 	const lastWeek = isoWeek(addDays(date, -7));
 	const lastMonth = previousMonth(date);
-	// 月曜や1日の回が失敗しても、次の日の回が作る。記録が1日も無い期間は作らない。
-	const dates = pages.filter((p) => p.data?.level === 'day').map((p) => p.data.date);
+	// 月曜や1日の回が失敗しても、次の日の回が作る。記録が1日も無い期間と、あとから作った日しか無い期間は作らない。
+	const dates = pages.filter((p) => p.data?.level === 'day' && !p.data.backfilled).map((p) => p.data.date);
 	const digests = [];
-	if (!only && !has(`weekly/${lastWeek}`) && dates.some((d) => isoWeek(d) === lastWeek))
+	if (!only && !past && !has(`weekly/${lastWeek}`) && dates.some((d) => isoWeek(d) === lastWeek))
 		digests.push({ level: 'weekly', id: lastWeek });
-	if (!only && !has(`monthly/${lastMonth}`) && dates.some((d) => d.startsWith(lastMonth)))
+	if (!only && !past && !has(`monthly/${lastMonth}`) && dates.some((d) => d.startsWith(lastMonth)))
 		digests.push({ level: 'monthly', id: lastMonth });
 
 	// 週1回のソフトは1件ずつ、技術紹介は1件。残りをニュースに配る。
@@ -85,7 +99,7 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 	const shared = only ? [] : [...new Set(fixed.map((t) => t.share).filter(Boolean))].map((share) => ({ tasks: fixed.filter((t) => t.share === share).map((t) => t.id), topics: 1 })).filter((g) => g.tasks.length > 1);
 	// 残りは短く書くので、量としては数えない。どのテーマも、担当の日には必ず1件ある。
 	const fixedTopics = fixed.length - shared.reduce((n, g) => n + g.tasks.length - g.topics, 0);
-	const nextFoundation = only && !only.includes('foundations') ? null : foundations.find((f) => !used.has(f.id)) ?? null;
+	const nextFoundation = past || only && !only.includes('foundations') ? null : foundations.find((f) => !used.has(f.id)) ?? null;
 	const deepDive = !only && DEEP_DAYS.includes(weekday) && nextFoundation !== null;
 	let left = Math.max(DAILY_TOPICS - fixedTopics - digests.length * DIGEST_COST - (deepDive ? DEEP_COST : 0), 2);
 	for (let i = 0; left > 0 && news.length; i = (i + 1) % news.length, left--) news[i].topics++;
@@ -96,7 +110,9 @@ export function planFor(date, { tasks, foundations, pages, ratings = [], decks =
 		date,
 		/** 2 以上のときは、テーマの index.md に part として書く */
 		part,
-		until: now.toISOString(),
+		/** あとから作る日のとき、書いた日。日の index.md の backfilled に写す。毎朝の回では null */
+		backfilled: past ? today : null,
+		until,
 		/** 記事の model に書く値。利用者が決めたもので、推測では書かない */
 		model,
 		folder: `days/${date.slice(0, 4)}/${date}`,
@@ -154,5 +170,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 	}
 	const plan = planFor(date, { tasks: loadTasks(), foundations: loadFoundations(), pages: readPages(), ratings: await readRatings(STACKS), decks: readDecks(STACKS), model: writerModel(), part, only });
 	console.log(JSON.stringify(plan, null, 2));
-	if (date !== todayJst()) console.error(`注意: 今日（${todayJst()}）ではない日付です`);
+	if (plan.backfilled) console.error(`${date} は過去の日です。collect/prompts/daily.md の「過去の日をあとから作るとき」に従ってください`);
+	else if (date !== todayJst()) console.error(`注意: 今日（${todayJst()}）ではない日付です`);
 }

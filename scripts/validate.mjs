@@ -1,11 +1,12 @@
 // 蒐集物の検査。形、URL、取得日時、全文転載の許諾、埋め込み HTML を確かめる。
-//   node scripts/validate.mjs
+//   node scripts/validate.mjs [YYYY-MM-DD]   日付を付けると、その日の読む量を出す（無ければ最新の日）
 import { readDeep } from '../lib/deep.mjs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { z } from 'astro/zod';
 import { parse } from 'yaml';
-import { weekRange } from '../lib/dates.mjs';
+import { backfilledDays } from '../lib/backfill.mjs';
+import { addDays, dayStart, weekRange } from '../lib/dates.mjs';
 import { brokenCards, deckPath, deckSchema, readDecks, renderCard } from '../lib/cards.mjs';
 import { mathml } from '../lib/math.mjs';
 import { readRatings } from '../lib/ratings.mjs';
@@ -29,6 +30,11 @@ export function check(pages, { tasks, foundations }) {
 	const byId = new Map(pages.map((p) => [p.id, p]));
 	const taskIds = new Map(tasks.map((t) => [t.id, t]));
 	const foundationIds = new Set(foundations.map((f) => f.id));
+	const backfilled = backfilledDays(pages);
+	/** 実際に書いた日。あとから作った日は、日付より後になる */
+	const written = (d) => backfilled.get(d.date) ?? d.date;
+	/** 重なりは、あとに書いたほうだけを直す */
+	const before = (other, d) => written(other) < written(d) || (written(other) === written(d) && (!backfilled.has(other.date) || backfilled.has(d.date)));
 
 	for (const page of pages) {
 		const fail = (message) => errors.push(`${page.file}: ${message}`);
@@ -66,6 +72,7 @@ export function check(pages, { tasks, foundations }) {
 					fail(allowed.length ? `section は ${allowed.join(' / ')} のどれかです` : 'このタスクに section はありません');
 			}
 		}
+		if (d.backfilled && (d.level !== 'day' || d.backfilled <= d.date)) fail('backfilled は、過去の日の index.md だけに、書いた日を書きます');
 		if (d.part && d.level !== 'task') fail('part を書けるのはテーマの index.md だけです');
 		if (d.level === 'task') {
 			const topics = pages.filter((p) => p.id.startsWith(`${page.id}/`) && p.data?.level === 'topic');
@@ -73,8 +80,9 @@ export function check(pages, { tasks, foundations }) {
 			if (d.status === 'ok' && topics.length === back) fail('status: ok ですが新しいトピックがありません。過去の出来事だけなら lookback です');
 			if (d.status === 'lookback' && (topics.length !== 1 || back !== 1)) fail('status: lookback のトピックは、lookback を書いた1件だけです');
 			if (back > 1) fail('過去の出来事は、1つのテーマに1件までです');
-			if (d.status === 'none' && (d.date >= NO_EMPTY_FROM || d.part)) fail('動きが無いときは、過去の出来事を1件取り上げて status: lookback にしてください');
+			if (d.status === 'none' && (d.date >= NO_EMPTY_FROM || d.part || backfilled.has(d.date))) fail('動きが無いときは、過去の出来事を1件取り上げて status: lookback にしてください');
 			if (['none', 'failed'].includes(d.status) && topics.length) fail(`status: ${d.status} ですがトピックがあります`);
+			if (backfilled.has(d.date) && d.checkedUntil && Date.parse(d.checkedUntil) > Date.parse(dayStart(addDays(d.date, 1)))) fail('過去の日の checkedUntil は、その日の終わり（plan の until）までです');
 			if (d.status !== 'failed' && !d.checkedUntil) fail('checkedUntil が必要です');
 		}
 		if (d.lookback && d.level !== 'topic') fail('lookback を書けるのはトピックだけです');
@@ -83,7 +91,7 @@ export function check(pages, { tasks, foundations }) {
 			if ((d.impact ?? 0) < 3) fail('過去の出来事は、影響度3以上のものだけです');
 			const urls = new Set(d.sources.map((s) => s.url));
 			for (const other of pages) {
-				if (other === page || other.data?.level !== 'topic' || other.data.date > d.date) continue;
+				if (other === page || other.data?.level !== 'topic' || !before(other.data, d)) continue;
 				if (other.data.lookback?.id === d.lookback.id) fail(`同じ出来事を取り上げています: ${other.id}`);
 				const same = (other.data.sources ?? []).find((s) => urls.has(s.url));
 				if (same) fail(`同じ出典をすでに使っています: ${other.id}（${same.url}）`);
@@ -98,6 +106,9 @@ export function check(pages, { tasks, foundations }) {
 				fail('foundationId は collect/foundations.yaml のどれかです');
 		}
 		if (d.level === 'origin' && d.original) {
+			if (backfilled.has(d.date))
+				for (const other of pages)
+					if (other !== page && other.data?.level === 'origin' && other.data.original?.url === d.original.url && before(other.data, d)) fail(`同じ原文をすでに取り上げています: ${other.id}`);
 			const topic = byId.get(parts.slice(0, 3).join('/'));
 			if (!topic?.data?.sources?.some((s) => s.url === d.original.url)) fail('original.url がトピックの sources にありません');
 			if (d.original.fulltext && (!FULLTEXT_LICENSES.test(d.original.license) || !d.original.licenseUrl))
@@ -188,7 +199,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 			? `検査に通りました: ${path.basename(STACKS)} 日 ${count('day')}・タスク ${count('task')}・トピック ${count('topic')}・原文 ${count('origin')}・学習カード ${decks.length}・動くスライド ${deep.length}`
 			: '蒐集物がまだありません。git submodule update --init を実行しましたか？',
 	);
-	const latest = pages.filter((p) => p.data.level === 'day').at(-1)?.data.date;
+	const latest = process.argv[2] ?? pages.filter((p) => p.data.level === 'day').at(-1)?.data.date;
 	if (latest) {
 		const read = pages.filter((p) => p.data.date === latest && p.data.level !== 'origin');
 		const partOf = (id) => read.find((p) => p.id === id.split('/').slice(0, 2).join('/'))?.data.part ?? 1;

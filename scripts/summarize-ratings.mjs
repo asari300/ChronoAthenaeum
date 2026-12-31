@@ -3,6 +3,7 @@
 // 「所見」は人か収集役が書く欄で、作り直しても消さない。
 import fs from 'node:fs';
 import path from 'node:path';
+import { backfilledDays } from '../lib/backfill.mjs';
 import { isoWeek, jstDate, todayJst, weekRange } from '../lib/dates.mjs';
 import { AXES, starsOf } from '../lib/rating-key.mjs';
 import { readRatings } from '../lib/ratings.mjs';
@@ -29,10 +30,14 @@ export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 	const topics = pages.filter((p) => p.data?.level === 'topic');
 	const title = (r) => topics.find((t) => t.id === r.key)?.data.title ?? r.title ?? r.key;
 	const done = new Set(ratings.filter((r) => starsOf(r)).map((r) => r.key));
-	const collected = topics.filter((t) => inWeek(t.data.date));
+	const backfilled = backfilledDays(pages);
+	const collected = topics.filter((t) => inWeek(t.data.date) && !backfilled.has(t.data.date));
+	// 過去の日の記事は、書いた週に、別に数える。
+	const later = topics.filter((t) => backfilled.has(t.data.date) && inWeek(backfilled.get(t.data.date)));
+	const laterText = later.length ? `ほかに、過去の日の記事をあとから${later.length}件作り、うち${later.filter((t) => done.has(t.id)).length}件が採点済みです。` : '';
 	const missed = collected.filter((t) => !done.has(t.id));
 	const old = new Set(topics.filter((t) => t.data.lookback).map((t) => t.id));
-	const link = (r) => `[${inline(title(r))}](../../${r.key}/)${old.has(r.key) ? '（過去の出来事）' : ''}`;
+	const link = (r) => `[${inline(title(r))}](../../${r.key}/)${old.has(r.key) ? '（過去の出来事）' : ''}${backfilled.has(r.key.slice(0, 10)) ? '（あとから作成）' : ''}`;
 	const byStars = [...scored].sort((a, b) => starsOf(b) - starsOf(a) || a.key.localeCompare(b.key));
 
 	const rows = tasks
@@ -43,7 +48,7 @@ export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 			return `| ${t.label} | ${list.length} | ${AXES.map((x) => averageOf(list, x.id)).join(' | ')} | ${average(impacts)} |`;
 		});
 	const count = `済 ${collected.length - missed.length} / 蒐集 ${collected.length}`;
-	const summary = `${count}。${scored.length ? `この週に付けた☆の平均は、${averages}` : 'この週に付けた☆はありません'}。`;
+	const summary = `${count}。${scored.length ? `この週に付けた☆の平均は、${averages}` : 'この週に付けた☆はありません'}。${laterText}`;
 
 	const out = [
 		'---',
@@ -53,7 +58,7 @@ export function summarize(week, { ratings, pages, tasks, commentary = '' }) {
 		`period: { from: "${from}", to: "${to}" }`,
 		'---',
 		'',
-		`採点が済んだ（関心度を付けた）トピックは **${collected.length - missed.length}件**、集めたトピックは **${collected.length}件**です。${scored.length ? `この週に付けた☆の平均は、${averages} でした。` : ''}`,
+		`採点が済んだ（関心度を付けた）トピックは **${collected.length - missed.length}件**、集めたトピックは **${collected.length}件**です。${scored.length ? `この週に付けた☆の平均は、${averages} でした。` : ''}${laterText}`,
 		'',
 		'## 所見',
 		'',

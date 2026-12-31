@@ -6,7 +6,7 @@ import { href, library, ratings } from '../../lib/library';
 const lib = await library();
 const list = (await ratings()).filter((r) => AXES.some((x) => starsOf(r, x.id)) || r.comment).sort((a, b) => starsOf(b) - starsOf(a) || b.updatedAt.localeCompare(a.updatedAt));
 const rated = new Set(list.filter((r) => starsOf(r)).map((r) => r.key));
-const unrated = lib.topics.filter((t) => !rated.has(t.id)).slice(0, 12);
+const unrated = lib.topics.filter((t) => !rated.has(t.id) && !lib.backfilled.has(t.data.date!)).slice(0, 12);
 ---
 <StarlightPage frontmatter={{ title: '採点の一覧', tableOfContents: false }}>
 	{lib.ratingWeeks.length > 0 && (

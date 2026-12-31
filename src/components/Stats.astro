@@ -14,6 +14,9 @@ const saved = await ratings();
 type T = (typeof topics)[number];
 const fresh = topics.filter((t) => !t.data.lookback);
 const back = topics.length - fresh.length;
+// 過去の日をあとから作った分は、「済 / 蒐集」に入れず、別に数える。
+const later = topics.filter((t) => lib.backfilled.has(t.data.date!));
+const everything = () => [{ id: 'all', label: '全体' }];
 type Group = (t: T) => { id: string; label: string }[];
 const kinds: { title: string; note?: string; of: Group }[] = [
 	{ title: '分野', of: (t) => [{ id: t.data.task!, label: taskOf(t.data.task)?.label ?? t.data.task! }] },
@@ -23,7 +26,9 @@ const kinds: { title: string; note?: string; of: Group }[] = [
 ];
 const panels = AXES.map((axis) => ({
 	axis,
-	all: tally(topics, saved, () => [{ id: 'all', label: '全体' }], axis.id)[0],
+	all: tally(topics, saved, everything, axis.id)[0],
+	count: tally(topics.filter((t) => !later.includes(t)), saved, everything, axis.id)[0] ?? { rated: 0, total: 0 },
+	later: tally(later, saved, everything, axis.id)[0],
 	charts: [
 		...kinds.map(({ of, ...k }) => ({ ...k, rows: tally(fresh, saved, of, axis.id) })),
 		// 過去の出来事は、ここでだけ数える。
@@ -45,10 +50,11 @@ const avg = (v: number | null) => (v === null ? '—' : v.toFixed(1));
 			{[1, 2, 3, 4, 5].map((n) => <li><i class={`s${n}`} />☆{n}</li>)}
 			<li><i class="s0" />未採点</li>
 		</ul>
-		{panels.map(({ axis, all, charts }, i) => (
+		{panels.map(({ axis, all, count, later, charts }, i) => (
 		<div data-axis-panel={axis.id} hidden={i > 0}>
 		<dl class="cs-tiles">
-			<div><dt>{i === 0 ? '済' : `${axis.label}を付けた数`} / 蒐集</dt><dd>{all.rated}<small> / {all.total}件</small></dd></div>
+			<div><dt>{i === 0 ? '済' : `${axis.label}を付けた数`} / 蒐集</dt><dd>{count.rated}<small> / {count.total}件</small></dd></div>
+			{later && <div><dt>あとから作った過去の日の分</dt><dd>{later.rated}<small> / {later.total}件</small></dd></div>}
 			<div><dt>{axis.label}の合計</dt><dd>{all.sum}</dd></div>
 			<div><dt>{axis.label}の平均（付けた分だけ）</dt><dd>{avg(all.average)}</dd></div>
 		</dl>

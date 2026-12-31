@@ -111,6 +111,49 @@ test('計画: 同じ日に Part 2 を足す', () => {
 	assert.throws(() => planFor('2026-12-31', { tasks, foundations, pages, part: 2, only: ['nope'] }), /nope/);
 });
 
+test('過去の日: 期間、数え方、重なり', () => {
+	const now = new Date('2026-12-31T04:00:00Z');
+	const today = { id: '2026-12-31', data: { level: 'day', date: '2026-12-31' } };
+	const plan = (date, pages = [today], more = {}) => planFor(date, { tasks, foundations, pages, now, ...more });
+	const p = plan('2026-12-30', undefined, { ratings: [{ key: KEY, title: '例', study: true }] });
+	assert.deepEqual([p.backfilled, p.until, p.digests, p.study, p.nextFoundation, p.deepDive], ['2026-12-31', '2026-12-30T15:00:00.000Z', [], [], null, false]);
+	const since = Object.fromEntries(p.tasks.map((t) => [t.id, t.since]));
+	assert.equal(since['llm-news'], '2026-12-29T15:00:00.000Z');
+	assert.equal(since['cv-news'], '2026-12-28T15:00:00.000Z'); // 水曜の前の担当は月曜
+	assert.ok(!('foundations' in since));
+	assert.equal(p.budget.topics >= DAILY_TOPICS - 1, true);
+	// 毎朝の回でできた日には、あとから作る印を付けない。もう作った過去の日は、続きから作れる
+	assert.equal(plan('2026-12-30', [{ id: '2026-12-30', data: { level: 'day', date: '2026-12-30' } }]).backfilled, null);
+	const made = { id: '2026-12-27', data: { level: 'day', date: '2026-12-27', backfilled: '2026-12-31' } };
+	assert.equal(plan('2026-12-27', [made]).backfilled, '2026-12-31');
+	// あとから作った日しか無い週は、朝の回でまとめない
+	assert.deepEqual(planFor('2027-01-01', { tasks, foundations, pages: [made, today] }).digests.map((d) => d.id), ['2026-12']);
+
+	const at = '2026-12-31T03:00:00Z';
+	const base = (id, data) => ({ id, file: `days/2026/${id}/index.md`, body: '', data: { title: 't', summary: 's', model: ['不明'], date: id.slice(0, 10), ...data } });
+	const day = (date, url, { mark, until = at, back } = {}) => [
+		base(date, { level: 'day', ...(mark ? { backfilled: mark } : {}) }),
+		base(`${date}/zig`, { level: 'task', task: 'zig', status: back ? 'lookback' : 'ok', checkedUntil: until }),
+		base(`${date}/zig/x`, { level: 'topic', task: 'zig', section: 'core', impact: 4, impactReason: 'r', certainty: 'confirmed', openness: 'open', sources: [{ title: 't', url, retrieved: at, countries: ['US'] }], ...(back ? { lookback: { date: '2024', id: 'old-event' } } : {}) }),
+		base(`${date}/zig/x/origin`, { level: 'origin', task: 'zig', original: { title: 't', url, retrieved: at } }),
+	];
+	const run = (...days) => check(days.flat(), { tasks, foundations });
+	const end = '2026-12-30T15:00:00Z';
+	const [a, b] = ['https://example.com/a', 'https://example.com/b'];
+	assert.deepEqual(run(day('2026-12-30', a, { mark: '2026-12-31', until: end }), day('2026-12-31', b)), []);
+	assert.match(run(day('2026-12-30', a, { mark: '2026-12-31', until: end }), day('2026-12-31', a)).join(), /^[^,]*2026-12-30[^,]*同じ原文[^,]*$/);
+	assert.match(run(day('2026-12-30', a, { mark: '2026-12-31' })).join(), /checkedUntil/);
+	assert.match(run(day('2026-12-30', a, { mark: '2026-12-30' })).join(), /backfilled/);
+	// 同じ過去の出来事は、先の日の記事とも重ねない。知らせるのは、あとに書いたほうだけ
+	const clash = run(day('2026-12-30', a, { mark: '2026-12-31', until: end, back: true }), day('2026-12-31', b, { back: true }));
+	assert.equal(clash.length, 1);
+	assert.match(clash[0], /^days\/2026\/2026-12-30.*同じ出来事/);
+
+	const text = summarize('2026-w53', { tasks, ratings: [], pages: [...day('2026-12-20', a, { mark: '2026-12-31', until: '2026-12-20T15:00:00Z' }), ...day('2026-12-31', b)] });
+	assert.match(text, /済 0 \/ 蒐集 1。.*あとから1件作り、うち0件/);
+	assert.doesNotMatch(text.split('まだ採点していないもの')[1], /2026-12-20/);
+});
+
 test('計画: 学習の印が付き、カードがまだ無いものだけを出す', () => {
 	const ratings = [{ key: KEY, title: '例', comment: '式の意味', study: true }, { key: '2026-12-31/cv-news/b', title: '別', study: false }];
 	const at = (decks) => planFor('2027-01-01', { tasks, foundations, pages: [], ratings, decks }).study.map((s) => s.key);
