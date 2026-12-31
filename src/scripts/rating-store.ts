@@ -10,6 +10,7 @@ type Cached = Rating & { pending?: boolean };
 export type Change = { key: string; title: string; impact?: number; stars?: Record<string, number>; comment?: string; study?: boolean };
 
 const CACHE = 'chrono:ratings';
+const CHECKED = 'chrono:ratings:checked';
 const API = '/api/ratings';
 
 function load(): Record<string, Cached> {
@@ -46,6 +47,30 @@ export async function refresh(key: string) {
 	const res = await fetch(`${API}?key=${encodeURIComponent(key)}`, { headers: { accept: 'application/json' } });
 	if (!res.ok || !res.headers.get('content-type')?.includes('json')) return;
 	for (const r of ((await res.json()) as { ratings: Rating[] }).ratings) put(r, false);
+}
+
+/**
+ * サイトを組み立てたあとに変わった採点を、まとめて取り込む。変わった項目のキーを返す。
+ * ページを開くたびに聞かないよう、1分に1回までにする。
+ */
+export async function refreshAll(): Promise<string[]> {
+	const last = Number(localStorage.getItem(CHECKED));
+	if (last <= Date.now() && Date.now() - last < 60_000) return [];
+	localStorage.setItem(CHECKED, String(Date.now()));
+	const keys: string[] = [];
+	for (let from = 0, n = 0; n < 5; n++) {
+		const res = await fetch(`${API}?from=${from}`, { headers: { accept: 'application/json' } });
+		if (!res.ok || !res.headers.get('content-type')?.includes('json')) break;
+		const { ratings, next } = (await res.json()) as { ratings: Rating[]; next?: number };
+		for (const r of ratings) {
+			const before = JSON.stringify(load()[r.key]);
+			put(r, false);
+			if (JSON.stringify(load()[r.key]) !== before) keys.push(r.key);
+		}
+		if (!next) break;
+		from = next;
+	}
+	return keys;
 }
 
 export async function save({ key, title, impact, ...change }: Change) {

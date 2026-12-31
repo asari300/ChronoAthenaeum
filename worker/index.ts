@@ -3,6 +3,7 @@
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import { packOf, packPath, packType, unpack } from '../lib/pack.mjs';
 import { byteRange } from '../lib/range.mjs';
+import { keyOfFile } from '../lib/progress.mjs';
 import { parseRating, ratingFile } from '../lib/rating-file.mjs';
 import { mergeRating, normalizeRating, ratingPath, sameRating } from '../lib/rating-key.mjs';
 import { byFile, isStudyFile, mergeStudy, normalizeStudy, parseStudy, pickStudy, studyFile } from '../lib/study.mjs';
@@ -105,11 +106,39 @@ async function updateFile(github: GitHub, path: string, message: string, change:
 }
 
 /** API ごとの、読み方と書き方。 */
-type Api = { read: (github: GitHub, url: URL) => Promise<unknown>; write: (github: GitHub, body: any) => Promise<unknown> };
+type Api = { read: (github: GitHub, url: URL, env: Env) => Promise<unknown>; write: (github: GitHub, body: any) => Promise<unknown> };
+
+/** 1回の要求で GitHub から読む採点の数。無料の枠では、1回に外へ出せる通信が50までなので */
+const RATINGS_PER_READ = 40;
+/** サイトを組み立てたあとに変わった採点だけを返す。組み立てたときの目印（/data/days.json）と、いまの一覧を比べる。 */
+async function changedRatings(github: GitHub, url: URL, env: Env) {
+	const from = Math.max(0, Number(url.searchParams.get('from')) || 0);
+	const [tree, built] = await Promise.all([github('/git/trees/HEAD:ratings/items?recursive=1'), env.ASSETS.fetch(new Request(new URL('/data/days.json', url)))]);
+	if (tree.status === 404) return { ratings: [] };
+	if (!tree.ok) throw new Error(`GitHub から読めませんでした（${tree.status}）`);
+	const known = built.ok ? ((await built.json()) as { files: Record<string, string> }).files : {};
+	const changed = ((await tree.json()) as { tree: { path: string; type: string; sha: string }[] }).tree
+		.filter((f) => f.type === 'blob' && keyOfFile(f.path) && known[keyOfFile(f.path)!] !== f.sha)
+		.reverse(); // 新しい日付を先に
+	const part = await Promise.all(
+		changed.slice(from, from + RATINGS_PER_READ).map(async (f) => {
+			const res = await github(`/git/blobs/${f.sha}`);
+			if (!res.ok) return undefined;
+			try {
+				return parseRating(decode(((await res.json()) as { content: string }).content));
+			} catch {
+				return undefined; // 読めない1件のために、ほかを止めない
+			}
+		}),
+	);
+	const next = from + RATINGS_PER_READ;
+	return { ratings: part.filter((r) => r !== undefined), ...(next < changed.length ? { next } : {}) };
+}
 
 const ratings: Api = {
-	async read(github, url) {
+	async read(github, url, env) {
 		const key = url.searchParams.get('key');
+		if (key === null) return changedRatings(github, url, env);
 		const found = key ? await readFile(github, ratingPath(key)) : undefined;
 		return { ratings: found ? [parseRating(found.text)] : [] };
 	},
@@ -163,7 +192,7 @@ export async function handleApi(request: Request, env: Env): Promise<Response> {
 			},
 		});
 	try {
-		if (request.method === 'GET') return json(200, await api.read(github, url));
+		if (request.method === 'GET') return json(200, await api.read(github, url, env));
 		if (request.method !== 'PUT') return json(405, { error: '使えない操作です' });
 		// ログイン済みのブラウザを、よそのページから操作されないようにする。
 		if (request.headers.get('origin') !== url.origin) return json(403, { error: 'このアドレスからは使えません' });

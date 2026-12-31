@@ -1,9 +1,10 @@
+import { fullyRated, keyOfFile, splitDays } from '../lib/progress.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { isoWeek, jstDate, previousMonth, weekRange } from '../lib/dates.mjs';
+import { isoWeek, jstDate, previousMonth, weekRange, labelNear } from '../lib/dates.mjs';
 import { execFileSync } from 'node:child_process';
 import { MAIN, mergeRating, reviewLevel, starsOf } from '../lib/rating-key.mjs';
 import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, readStudy, syncRatings, writeRating, writeStudy } from '../lib/ratings.mjs';
@@ -544,4 +545,20 @@ test('オントロジーマップ: 点と線の検査、記事とのつながり
 	const xy = () => layout([{ area: 'myth' }, { area: 'ai' }, { area: 'myth' }], [[0, 2]], { myth: {}, ai: {} });
 	assert.deepEqual(xy(), xy());
 	assert.ok(xy().flat().every(Number.isFinite));
+});
+
+test('採点が終わった日: 技術のトピックすべてに4つの軸がそろったときだけ', () => {
+	const all = { interest: 3, importance: 2, taste: 1, unfamiliar: 5 };
+	const [a, b, c] = ['2026-12-30/llm-news/a', '2026-12-30/python/b', '2026-12-29/llm-news/c'];
+	const days = { '2026-12-29': [c], '2026-12-30': [a, b], '2026-12-28': [] };
+	const split = (r) => splitDays(days, (k) => r[k] && { key: k, stars: r[k] });
+	assert.deepEqual(split({}), { done: [], open: ['2026-12-30', '2026-12-29', '2026-12-28'] }); // トピックの無い日は終わりにしない
+	assert.deepEqual(split({ [a]: all }).done, []);
+	assert.deepEqual(split({ [a]: all, [b]: { interest: 5 } }).done, []); // 関心度だけでは終わらない
+	assert.deepEqual(split({ [a]: all, [b]: { ...all, taste: 0 } }).done, []); // 取り消した軸
+	assert.deepEqual(split({ [a]: all, [b]: all, [c]: all }), { done: ['2026-12-30', '2026-12-29'], open: ['2026-12-28'] });
+	assert.ok(fullyRated('2027-01-01/lang-en/x', { stars: { understanding: 1 } }));
+	assert.equal(keyOfFile('2026/2026-12-30__llm-news__a.md'), a);
+	assert.equal(keyOfFile('.gitkeep'), undefined);
+	assert.deepEqual([labelNear('2026-12-30', '2026-12-31'), labelNear('2026-12-30', '2027-01-01')], ['12月30日（水）', '2026年12月30日（水）']);
 });

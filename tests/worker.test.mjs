@@ -157,3 +157,26 @@ test('学習の進み具合を GitHub にまとめて書き、カードごとに
 	assert.equal((await put({ [KEY]: old })).status, 400);
 	assert.equal(puts.length, 1);
 });
+
+test('組み立てたあとに変わった採点だけを、分けて返す', async () => {
+	const { ratingFile } = await import('../lib/rating-file.mjs');
+	const { normalizeRating } = await import('../lib/rating-key.mjs');
+	const make = (n) => normalizeRating({ key: `2026-12-31/llm-news/t${n}`, title: 't', stars: { interest: 3 }, changedAt: { interest: '2026-12-31T01:00:00.000Z' } });
+	const tree = Array.from({ length: 46 }, (_, n) => ({ type: 'blob', sha: `s${n}`, path: `2026/2026-12-31__llm-news__t${n}.md` }));
+	let calls = 0;
+	globalThis.fetch = async (url) => {
+		calls++;
+		if (String(url).includes('/git/trees/')) return Response.json({ tree: [{ type: 'blob', sha: 'x', path: '.gitkeep' }, { type: 'tree', sha: 'y', path: '2026' }, ...tree] });
+		const n = Number(/s(\d+)$/.exec(url)[1]);
+		return Response.json({ content: Buffer.from(n === 44 ? 'こわれた' : ratingFile(make(n))).toString('base64') });
+	};
+	const files = { '2026-12-31/llm-news/t0': 's0', '2026-12-31/llm-news/t1': '古い' }; // t0 だけは組み立てたときのまま
+	const get = async (from) => (await handleApi(new Request(`https://x.example/api/ratings?from=${from}`), { ...env, ASSETS: { fetch: async () => Response.json({ files }) } })).json();
+	const first = await get(0);
+	assert.deepEqual([first.ratings.length, first.next, calls], [39, 40, 41]); // こわれた1件だけ抜ける。通信は50まで
+	const rest = await get(40);
+	assert.deepEqual([rest.ratings.length, rest.next], [5, undefined]);
+	assert.ok(![...first.ratings, ...rest.ratings].some((r) => r.key.endsWith('/t0')));
+	globalThis.fetch = async () => new Response('', { status: 404 });
+	assert.deepEqual(await get(0), { ratings: [] });
+});

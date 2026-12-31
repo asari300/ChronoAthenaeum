@@ -3,6 +3,7 @@ import { getCollection, type CollectionEntry } from 'astro:content';
 import { backfilledDays } from '../../lib/backfill.mjs';
 import { labelDate } from '../../lib/dates.mjs';
 import { readDecks } from '../../lib/cards.mjs';
+import { splitDays } from '../../lib/progress.mjs';
 import { readRatings } from '../../lib/ratings.mjs';
 import { lessonDecks } from '../../lib/lessons.mjs';
 import { groupId, readingMinutes } from '../../lib/reading.mjs';
@@ -121,6 +122,23 @@ export async function groupsOf(date: string) {
 			};
 		});
 }
+
+/** 日付ごとの、採点の対象になる技術のトピック。 */
+export async function dayTopics(): Promise<Record<string, string[]>> {
+	const lib = await library();
+	const days: Record<string, string[]> = Object.fromEntries(lib.days.map((d) => [d.data.date!, []]));
+	for (const t of lib.topics) days[t.data.date!]?.push(t.id);
+	return days;
+}
+let split: Promise<{ done: string[]; open: string[] }> | undefined;
+/** 採点が終わった日と、終わっていない日。決め方は lib/progress.mjs */
+export const daysByProgress = () => {
+	const make = async () => {
+		const saved = new Map((await ratings()).map((r) => [r.key, r]));
+		return splitDays(await dayTopics(), (key: string) => saved.get(key));
+	};
+	return import.meta.env.DEV ? make() : (split ??= make());
+};
 
 /** 過去の出来事の日付。分かるところまでを出す。 */
 export const eventDate = (date: string) => {

@@ -1,6 +1,8 @@
 // 左の目次を、いま見ているページの周りだけにする。全ページを並べると日ごとに重くなるため。
 import { defineRouteMiddleware, type StarlightRouteData } from '@astrojs/starlight/route-data';
-import { href, groupsOf, library, shortDate, taskOf, tasks, type Doc } from './lib/library';
+import { labelNear } from '../lib/dates.mjs';
+import { OPEN_DAYS } from '../lib/progress.mjs';
+import { daysByProgress, href, groupsOf, library, shortDate, taskOf, tasks, type Doc } from './lib/library';
 
 type Entry = StarlightRouteData['sidebar'][number];
 
@@ -23,6 +25,10 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 		collapsed,
 		badge: undefined,
 	});
+	// 日付の2つの欄。採点するとブラウザの中で分け直すので、空でも欄は残す（src/scripts/days.ts）。
+	const { done, open } = await daysByProgress();
+	const dayLinks = (name: string, dates: string[], empty: string): Entry[] =>
+		(dates.length ? dates.map((d) => link(labelNear(d, lib.days[0]!.data.date!), href(d))) : [link(empty, href('ratings'))]).map((e) => ({ ...e, attrs: { 'data-days': name } }) as Entry);
 	const some = (...entry: Entry[]) => entry.filter((e) => e.type !== 'group' || e.entries.length > 0);
 
 	const date = route.entry.data.date ?? lib.days[0]?.data.date;
@@ -36,7 +42,7 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 	const groups = date ? await groupsOf(date) : [];
 	const dayEntries: Entry[] = date
 		? [
-				link('この日のまとめ', href(date)),
+				{ ...link('この日のまとめ', href(date)), attrs: { 'data-viewing': date } } as Entry,
 				...groups.flatMap(({ id, label, tasks }) => (id === 'news' ? tasks.map(taskEntry) : [group(label, tasks.map(taskEntry), !tasks.some((t) => here.startsWith(href(t.id))))])),
 			]
 		: [];
@@ -45,7 +51,8 @@ export const onRequest = defineRouteMiddleware(async (context) => {
 		link('最新', href('')),
 		link('オントロジーマップ', href('map')),
 		group(date ? shortDate(date) : 'まだ記録がありません', dayEntries),
-		group('ほかの日', lib.days.filter((d) => d.data.date !== date).slice(0, 7).map((d) => link(shortDate(d.data.date!), href(d.id)))),
+		group('ほかの日', dayLinks('open', open.filter((d) => d !== date).slice(0, OPEN_DAYS), 'ありません')),
+		{ ...group('採点が終わった日', dayLinks('done', done.slice(0, 31), 'まだありません'), true), badge: { variant: 'default', class: 'cs-done-count', text: String(done.length) } } as Entry,
 		group('週と月のまとめ', [
 			...lib.weekly.slice(0, 4).map((d) => link(d.data.title, href(d.id))),
 			...lib.monthly.slice(0, 3).map((d) => link(d.data.title, href(d.id))),
