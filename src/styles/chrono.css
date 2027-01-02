@@ -62,12 +62,13 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-rating:not(.compact) { margin-top: 2.5rem; padding: .75rem 1rem 1rem; background: var(--cs-panel); border: 1px solid var(--cs-rule); border-radius: .5rem; }
 .cs-stars, .cs-five { display: flex; align-items: center; }
 .cs-axes { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; }
-.full .cs-axes { display: grid; gap: 0; }
-.full .cs-axes .cs-status { margin: 0; min-height: 1.6em; }
+/* 軸が2つ以上あれば、題の下でも末尾でも、1行に1つずつ縦に並べる */
+.full .cs-axes, .axes .cs-axes:has(.cs-stars + .cs-stars) { display: grid; gap: 0; }
+:is(.full .cs-axes, .axes .cs-axes:has(.cs-stars + .cs-stars)) .cs-status { margin: 0; min-height: 1.6em; }
 .cs-label { min-width: 3.25rem; margin-inline-end: .25rem; font-size: var(--sl-text-sm); }
 .cs-stars button { min-width: 2.4rem; height: 2.75rem; padding: 0; border: 0; background: none; color: var(--cs-star-off); font-size: 1.5rem; line-height: 1; cursor: pointer; border-radius: .25rem; }
 .one .cs-stars { margin-inline-start: -.55rem; }
-.compact .cs-stars button { font-size: 1.25rem; }
+.one .cs-stars button { font-size: 1.25rem; }
 .one .cs-stars:has(.cs-label) { margin-inline-start: 0; }
 .cs-stars button.on { color: var(--cs-star); }
 @media (hover: hover) {
@@ -113,7 +114,7 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-math { overflow-x: auto; padding-block: .25rem; }
 /* 折り返せないものが1つでも画面より広いと、スマホではページ全体が広がり、ほかの文章まで縮んで見える。 */
 main { overflow-wrap: break-word; }
-:is(.cs-sources, .cs-card, .cs-task, .cs-days, .cs-origin, .cs-crumbs, .cs-meta, .cs-topic-head, cs-quiz, cs-review, .cs-lesson) :is(a, span, h2, h3, p, li, dd, button), h1#_top { overflow-wrap: anywhere; min-width: 0; }
+:where(.cs-sources, .cs-card, .cs-task, .cs-days, .cs-origin, .cs-crumbs, .cs-meta, .cs-topic-head, cs-quiz, cs-review, .cs-lesson) :where(a, span, h2, h3, p, li, dd, button), h1#_top { overflow-wrap: anywhere; min-width: 0; }
 @media (max-width: 50rem) { .cs-wide { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; } }
 .cs-day-status { margin-bottom: 1rem; }
 .cs-day-status a.cs-plain { color: inherit; }
