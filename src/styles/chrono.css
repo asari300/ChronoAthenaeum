@@ -197,6 +197,8 @@ cs-quiz { display: block; }
 .cs-foreign b { font-size: 1.2rem; font-weight: 600; color: var(--sl-color-white); }
 .cs-ipa { font-family: 'Doulos SIL', 'Charis SIL', 'Noto Sans', 'Segoe UI', 'DejaVu Sans', sans-serif; color: var(--sl-color-text-accent); }
 .cs-foreign .cs-ipa { margin-inline-start: .6rem; }
+.cs-kana { font-family: inherit; }
+.cs-kana strong { font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
 .cs-reading { margin-inline-start: .6rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
 .cs-lesson small { margin-inline-end: .4rem; font-size: var(--sl-text-sm); color: var(--sl-color-gray-3); }
 .cs-lesson li .cs-note { display: block; }

@@ -14,6 +14,7 @@ import { createServer } from '../scripts/serve.mjs';
 import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
 import { ankiText, deckPath } from '../lib/cards.mjs';
+import { KANA_LANGS, fromIpa, kanaMark, kanaOf, plain } from '../lib/kana.mjs';
 import { lessonDeck, lessonProblems, loadSyllabus } from '../lib/lessons.mjs';
 import { aboutLinks, areaOf, checkMap, layout, loadOntology, similarPages } from '../lib/map.mjs';
 import { ROOT } from '../lib/stacks.mjs';
@@ -474,17 +475,45 @@ test('語学: 課から問題を作り、理解度が低いほど多く出す', 
 	assert.deepEqual(lessonDeck(page.id, page.data, lang), made); // いつ組み立てても同じ
 	const text = ankiText([made]);
 	assert.match(text, /黄昏蒐集館::ドイツ語/);
-	assert.match(text, /hʊnt/);
+	assert.match(text, /フント と発音するのは/);
+	assert.doesNotMatch(text, /hʊnt/); // 英語と日本語のほかは、発音記号を出さない
 
 	const problems = (over) => lessonProblems(lessonPage(undefined, over).data, lang, loadSyllabus(ROOT, 'lang-de'));
 	const { words, sentences } = page.data.lesson;
 	assert.deepEqual(problems({}), []);
 	const w = (over) => ({ words: [{ ...words[0], ...over }, ...words.slice(1)] });
 	const s = (over) => ({ sentences: [{ ...sentences[0], ...over }] });
-	for (const bad of [{ unit: 'nope' }, w({ ja: '机' }), w({ source: 'https://example.com/other' }), w({ ipa: 'hʊnt' }), w({ ipa: "/'hʊnt/" }), w({ ipa: '/tag/' }), w({ text: '犬' }), s({ blank: 'Dem' }), s({ wrong: ['Der', 'Das', 'Den'] }), s({ source: 'https://example.com/none' })])
+	for (const bad of [{ unit: 'nope' }, w({ ja: '机' }), w({ source: 'https://example.com/other' }), w({ ipa: 'hʊnt' }), w({ ipa: "/'hʊnt/" }), w({ ipa: '/tag/' }), w({ text: '犬' }), w({ kana: 'ふんと' }), w({ ipa: '/hʊǂt/' }), s({ blank: 'Dem' }), s({ wrong: ['Der', 'Das', 'Den'] }), s({ source: 'https://example.com/none' })])
 		assert.equal(problems(bad).length, 1, JSON.stringify(bad));
 	assert.equal(bare('/ˈtaɪɚd/', 'lang-en'), bare('taɪɚd', 'lang-en'));
 	assert.notEqual(bare('/lóɡos/', 'lang-grc'), bare('loɣos', 'lang-grc'));
+});
+
+test('語学: 発音記号からカタカナを作る', () => {
+	const cases = {
+		tr: { '/ɟyzel/': 'ギュゼル', '/cyt͡ʃyc/': 'キュチュキュ', '/daː/': 'ダー', '/øzel/': 'オゼル', '/kɯʃ souk/': 'クシュ ソウク' },
+		el: { '/kaliˈmeɾa/': 'カリ**メ**ラ', '/eˈðo/': 'エ**ゾ**', '/ˈmatça/': '**マ**ティア', '/ˈoçi/': '**オ**ヒ', '/ʝaˈti/': 'ヤ**ティ**' },
+		grc: { '/psyːkʰɛ̌ː/': 'プスュー**ケー**', '/lóɡos/': '**ロ**ゴス' },
+		fr: { '/bɔ̃ʒuʁ/': 'ボンジュル', '/ty/': 'テュ', '/nɥi/': 'ニュイ', '/mwa/': 'モワ', '/yn/': 'ユヌ', '/fij/': 'フィーユ', '/avɛk/': 'アヴェック' },
+		de: { '/ʃøːn/': 'シェーン', '/ɪç/': 'イヒ', '/bax/': 'バッハ', '/buːx/': 'ブーフ', '/ˈfaːtɐ/': '**ファー**ター', '/hiːɐ̯/': 'ヒーア', '/dɔʏ̯tʃ/': 'ドイチュ' },
+		es: { '/ʎaˈmaɾ/': 'リャ**マ**ル', '/ˈpero/': '**ペ**ッロ', '/ˈpeɾo/': '**ペ**ロ', '/ˈbweno/': 'ブ**エ**ノ' },
+		ru: { '[məɫɐˈko]': 'マラ**コ**', '[nʲet]': 'ニェト', '[mɨ]': 'ムィ', '[dʲenʲ]': 'ジェニ', '[prʲɪˈvʲet]': 'プリ**ヴィエ**ト' },
+	};
+	assert.deepEqual(Object.keys(cases).sort(), [...KANA_LANGS].sort());
+	for (const [lang, list] of Object.entries(cases)) for (const [ipa, kana] of Object.entries(list)) assert.equal(kanaMark(fromIpa(ipa, lang)), kana, `${lang} ${ipa}`);
+	assert.equal(kanaOf({ ipa: '/bɪt/' }, 'en'), null);
+	assert.deepEqual(kanaOf({ ipa: '/eˈðo/', kana: 'エド' }, 'el'), [{ k: 'エド', strong: false }]); // 手で直したものが勝つ
+	assert.equal(plain(kanaOf({ ipa: '/eˈðo/', kana: 'エゾ' }, 'el')), 'エゾ');
+	assert.throws(() => fromIpa('/ǂa/', 'de'), /カタカナにできない/);
+
+	// 同じカナになる語は、発音から選ぶ問題の誤答に出さない
+	const tr = tasks.find((t) => t.id === 'lang-tr');
+	const w = (text, ja, ipa) => ({ text, ja, ipa, kind: '名詞', source: 'https://example.com/d' });
+	const deck = (words) => lessonDeck('2027-01-01/lang-tr/x', { title: 't', sources: [{ title: '架空の辞書', url: 'https://example.com/d', retrieved: '2027-01-01T00:00:00Z' }], lesson: { words, sentences: [] } }, tr);
+	const list = [w('kış', '冬', '/kɯʃ/'), w('kuş', '鳥', '/kuʃ/'), w('göl', '湖', '/ɟøl/'), w('ev', '家', '/ev/'), w('ay', '月', '/aj/')];
+	const asked = (words) => deck(words).cards.find((c) => c.id === 'w1c');
+	assert.deepEqual([asked(list).text, asked(list).wrong.includes('kuş')], ['クシュ と発音するのは {{blank}}', false]);
+	assert.equal(asked(list.slice(0, 4)).text, 'クシュ（/kɯʃ/） と発音するのは {{blank}}');
 });
 
 test('語学と趣味: 置き場所、くり返し、利用条件', () => {

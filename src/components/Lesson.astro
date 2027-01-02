@@ -1,11 +1,15 @@
 ---
-// 語学の課の、単語と文。原文、発音記号、邦訳を並べる。問題は同じデータから作る（lib/lessons.mjs）。
+// 語学の課の、単語と文。原文、発音、邦訳を並べる。発音は、英語が発音記号、ほかはカタカナ（lib/kana.mjs）。問題は同じデータから作る（lib/lessons.mjs）。
+import { kanaOf, twinNotes } from '../../lib/kana.mjs';
 import { MADE } from '../../lib/lessons.mjs';
 import { taskOf, type Doc } from '../lib/library';
 interface Props { doc: Doc }
 const { data } = Astro.props.doc;
 const { words, sentences } = data.lesson!;
 const { code, variety } = taskOf(data.task)!.language!;
+const sound = (x: { ipa: string; kana?: string }) => kanaOf(x, code) ?? [{ k: x.ipa, strong: false }];
+const kana = Boolean(kanaOf(words[0], code));
+const bold = kana && [...words, ...sentences].some((x) => sound(x).some((p) => p.strong));
 const made = sentences.some((s) => s.source === MADE);
 ---
 <section class="cs-lesson not-content" aria-labelledby="cs-words">
@@ -13,7 +17,7 @@ const made = sentences.some((s) => s.source === MADE);
 	<ol>
 		{words.map((w) => (
 			<li>
-				<p class="cs-foreign"><b lang={code}>{w.text}</b> <span class="cs-ipa">{w.ipa}</span>{w.reading && <span class="cs-reading">{w.reading}</span>}</p>
+				<p class="cs-foreign"><b lang={code}>{w.text}</b> <span class:list={['cs-ipa', { 'cs-kana': kana }]}>{sound(w).map((p) => (p.strong ? <strong>{p.k}</strong> : p.k))}</span>{w.reading && code === 'ja' && <span class="cs-reading">{w.reading}</span>}</p>
 				<p><small>{w.kind}</small> {w.ja}{w.note && <span class="cs-note">{w.note}</span>}</p>
 			</li>
 		))}
@@ -23,11 +27,11 @@ const made = sentences.some((s) => s.source === MADE);
 		{sentences.map((s) => (
 			<li>
 				<p class="cs-foreign"><b lang={code}>{s.text}</b></p>
-				<p class="cs-ipa">{s.ipa}</p>
+				<p class:list={['cs-ipa', { 'cs-kana': kana }]}>{sound(s).map((p) => (p.strong ? <strong>{p.k}</strong> : p.k))}</p>
 				<p>{s.ja}{s.note && <span class="cs-note">{s.note}</span>}</p>
 				{s.source !== MADE && <p class="cs-note"><a href={s.source} rel="noopener noreferrer">引用元</a></p>}
 			</li>
 		))}
 	</ol>
-	<p class="cs-note">発音は {variety}。{words.some((w) => w.composed) && '一部の単語の発音記号は、辞書に無いため規則から組み立てたものです。'}{made && '引用元の無い文は、この課のために作った例文です。文の発音記号は、語ごとの記号をつないだものです。'}</p>
+	<p class="cs-note">発音は {variety}。{kana && `カタカナは近い音です。${bold ? '太字は強く読む所です。' : ''}${code === 'tr' ? '太字の無い語は、最後の音を強く読みます。' : ''}${twinNotes([...words, ...sentences].map((x) => x.ipa), code).map((t) => `${t}。`).join('')}`}{!kana && words.some((w) => w.composed) && '一部の単語の発音記号は、辞書に無いため規則から組み立てたものです。'}{made && '引用元の無い文は、この課のために作った例文です。文の発音は、語ごとの発音をつないだものです。'}</p>
 </section>

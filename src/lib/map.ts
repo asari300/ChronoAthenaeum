@@ -1,5 +1,6 @@
 // オントロジーマップがブラウザに渡すデータ。1ページと、分けて読む JSON だけで動く（語や点ごとのページは作らない）。
 import { LANGS, PER_FILE, aboutLinks, areaOf, checkMap, chunk, fold, layout, loadOntology, readNodes, readWords, similarPages } from '../../lib/map.mjs';
+import { kanaOf, plain } from '../../lib/kana.mjs';
 import { countWords } from '../../lib/words.mjs';
 import { library, taskOf, type Doc } from './library';
 
@@ -65,7 +66,7 @@ async function build(): Promise<Map<string, unknown>> {
 		files.set(`w-${lang}`, list.map((r) => [r.w, ...g(lang, r.w)!]));
 		chunk(list, PER_FILE.words).forEach((part: Row[], k: number) =>
 			files.set(`w-${lang}-${k}`, Object.fromEntries(part.map((r) => [r.w, {
-				...r, w: undefined, n: r.n || undefined, pos: r.pos || undefined, ipa: r.ipa || undefined,
+				...r, w: undefined, n: r.n || undefined, pos: r.pos || undefined, ipa: r.ipa ? plain(kanaOf({ ipa: r.ipa }, lang) ?? [{ k: r.ipa }]) : undefined,
 				near: r.near && Object.entries(r.near).flatMap(([l, v]) => v.map(([w, s]) => [l, w, s, ...(g(l, w) ?? ['', 0])])),
 				with: r.with?.map((x) => [...x, ...(g(lang, x[1]) ?? ['', 0])]),
 				kin: r.kin?.map(([l, w]) => [l, w, ...(g(l, w) ?? ['', 0])]),
