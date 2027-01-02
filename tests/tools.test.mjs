@@ -1,3 +1,4 @@
+import { inlineMath, splitTex } from '../lib/math.mjs';
 import { fullyRated, keyOfFile, splitDays } from '../lib/progress.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -9,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import { MAIN, mergeRating, reviewLevel, starsOf } from '../lib/rating-key.mjs';
 import { normalizeRating, parseRating, ratingFile, ratingPath, readRatings, readStudy, syncRatings, writeRating, writeStudy } from '../lib/ratings.mjs';
 import { loadFoundations, loadTasks, pageId } from '../lib/stacks.mjs';
-import { DAILY_TOPICS, planFor, usedBefore } from '../scripts/plan.mjs';
+import { DAILY_TOPICS, planFor as planAt, usedBefore } from '../scripts/plan.mjs';
 import { createServer } from '../scripts/serve.mjs';
 import { summarize } from '../scripts/summarize-ratings.mjs';
 import { bodyProblems, check, checkDecks } from '../scripts/validate.mjs';
@@ -28,6 +29,9 @@ const tasks = loadTasks();
 const foundations = loadFoundations();
 const KEY = '2026-12-31/llm-news/example';
 const dir = () => fs.mkdtemp(path.join(os.tmpdir(), 'stacks-'));
+
+/** 朝の回と同じ時刻に計画したことにする。実際の時計を使うと、試験の日付が過ぎたとたんに「過去の日」になってしまう。 */
+const planFor = (date, options) => planAt(date, { now: new Date(`${date}T04:10:00+09:00`), ...options });
 
 test('日付: 年またぎの週と日本時間の区切り', () => {
 	assert.equal(isoWeek('2026-12-31'), '2026-w53');
@@ -590,4 +594,16 @@ test('採点が終わった日: 技術のトピックすべてに4つの軸が�
 	assert.equal(keyOfFile('2026/2026-12-30__llm-news__a.md'), a);
 	assert.equal(keyOfFile('.gitkeep'), undefined);
 	assert.deepEqual([labelNear('2026-12-30', '2026-12-31'), labelNear('2026-12-30', '2027-01-01')], ['12月30日（水）', '2026年12月30日（水）']);
+});
+
+test('長い式は、外側の演算子の前で折り返せる', () => {
+	assert.deepEqual(splitTex('a + b = c').map((p) => p.trim()), ['a', '+ b', '= c']);
+	// 括弧、分数、絶対値、\left…\right の中と、符号の前では切らない
+	for (const tex of ['(a + b)', '\\frac{a + b}{c}', '|a - b|', '\\left[a + b\\right]', '-x', 'u^+ 1']) assert.equal(splitTex(tex).length, 1, tex);
+	assert.deepEqual(splitTex('x = -y').map((p) => p.trim()), ['x', '= -y']);
+	assert.ok(!inlineMath('a + b').includes('</span> <span')); // 短い式はそのまま
+	const long = inlineMath('\\text{伸び} = \\text{元のモデルが書式で失った分} + \\text{共通の素直な聞き方での伸び}');
+	assert.equal(long.split('</span> <span').length, 3);
+	assert.equal(long.match(/form="infix"/g).length, 2);
+	assert.ok(inlineMath('\\mathrm{abcdefghijklmnopqrstuvwxyzabcdefghij}').includes('cs-wide'));
 });

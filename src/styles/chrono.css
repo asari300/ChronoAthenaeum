@@ -111,6 +111,10 @@ h1#_top { font-size: clamp(1.6rem, 1.3rem + 1.4vw, 2.25rem); line-height: 1.35; 
 .cs-given { color: var(--cs-star); letter-spacing: .05em; }
 
 .cs-math { overflow-x: auto; padding-block: .25rem; }
+/* 折り返せないものが1つでも画面より広いと、スマホではページ全体が広がり、ほかの文章まで縮んで見える。 */
+main { overflow-wrap: break-word; }
+:is(.cs-sources, .cs-card, .cs-task, .cs-days, .cs-origin, .cs-crumbs, .cs-meta, .cs-topic-head, cs-quiz, cs-review, .cs-lesson) :is(a, span, h2, h3, p, li, dd, button), h1#_top { overflow-wrap: anywhere; min-width: 0; }
+@media (max-width: 50rem) { .cs-wide { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: middle; } }
 .cs-day-status { margin-bottom: 1rem; }
 .cs-day-status a.cs-plain { color: inherit; }
 .cs-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
